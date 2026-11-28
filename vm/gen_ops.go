@@ -75,11 +75,8 @@ func (o op) result(a, b string) string {
 	case "and":
 		return fmt.Sprintf("return BoxBool(%s.IsTruthy() && %s.IsTruthy()), nil", a, b)
 	}
-	fallback := fmt.Sprintf("return Value{}, operatorError(site, %q, %s, %s)", o.Symbol, a, b)
-	if o.comparison() {
-		// strings are ordered too, out of line so the number path stays small
-		fallback = fmt.Sprintf("return orderSlow(site, ast.%s, %s, %s)", o.Name, a, b)
-	}
+	// strings, host types and errors, out of line so the number path stays small
+	fallback := fmt.Sprintf("return binarySlow(site, ast.%s, %s, %s)", o.Name, a, b)
 	return o.numeric(a, b, func(v string) string { return "return " + v + ", nil" }) + fmt.Sprintf(`if result, ok := %[1]s.%[3]s(%[2]s); ok {
 		return result, nil
 	}
@@ -110,7 +107,7 @@ func (o op) store(a, b, dst string) string {
 		%[5]s = result
 		return Value{}, nil
 	}
-	return Value{}, operatorError(site, %[4]q, %[1]s, %[2]s)`, a, b, o.Method, o.Symbol, dst)
+	return Value{}, binaryInto(site, ast.%[4]s, %[1]s, %[2]s, &%[5]s)`, a, b, o.Method, o.Name, dst)
 }
 
 // update is the body that applies the operator to *cell and the operand named
@@ -120,7 +117,7 @@ func (o op) update(b string) string {
 		*cell = result
 		return Value{}, nil
 	}
-	return Value{}, operatorError(site, %[3]q, *cell, %[1]s)`, b, o.Method, o.Symbol)
+	return Value{}, binaryUpdate(site, ast.%[3]s, cell, %[1]s)`, b, o.Method, o.Name)
 }
 
 // condition is the body that decides a comparison: numbers is the test that

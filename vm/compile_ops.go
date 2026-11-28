@@ -69,6 +69,13 @@ func (vm *Instance) emitNeg(node ast.Neg) instruction {
 		if float, ok := value.AsFloat64(); ok {
 			return BoxNumber(-float), nil
 		}
+		if t := hostOf(value); t != nil && t.neg != nil {
+			v, err := t.neg(value.pointer)
+			if err != nil {
+				return Value{}, hostError(site, err)
+			}
+			return v, nil
+		}
 		return Value{}, errorAt(site, KindType, "cannot negate %s", article(value))
 	}
 }
@@ -262,7 +269,7 @@ func (vm *Instance) emitIsInstanceOf(node ast.IsInstanceOf) instruction {
 
 		// host types
 		if bt, isType := rhs.asBuiltinType(); isType {
-			if _, t, isHost := lhs.AsHost(); isHost {
+			if t := hostOf(lhs); t != nil {
 				return BoxBool(t.typ == bt), nil
 			}
 		}

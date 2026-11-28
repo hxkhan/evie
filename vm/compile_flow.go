@@ -1,6 +1,7 @@
 package vm
 
 import (
+	"iter"
 	"math"
 
 	"github.com/hxkhan/evie/ast"
@@ -797,8 +798,45 @@ func (vm *Instance) emitFor(node ast.For) instruction {
 			return Value{}, nil
 		}
 
-		return Value{}, errorAt(site, KindType, "cannot iterate over %s", article(collVal)).hinted("for loops run over arrays, objects, strings and buffers")
+		if t := hostOf(collVal); t != nil && t.iterate != nil {
+			if idxIndex < 0 {
+				bindIdx = nil
+			}
+			return forHost(fbr, site, t.iterate(collVal.pointer), bindIdx, bindItem, bodyInst)
+		}
+
+		return Value{}, errorAt(site, KindType, "cannot iterate over %s", article(collVal)).hinted("for loops run over arrays, objects, strings, buffers and host types that define Iterate")
 	}
+}
+
+// forHost runs a for loop over the pairs a host type's Iterate yields; bindIdx
+// is nil when the loop names only the item. It stays out of line so that the
+// loop instruction keeps its small Go stack frame.
+//
+//go:noinline
+func forHost(fbr *fiber, site site, seq iter.Seq2[Value, Value], bindIdx, bindItem func(*fiber, Value), body instruction) (result Value, failed exception) {
+	for k, v := range seq {
+		if fbr.signaled() {
+			if failed = fbr.halt(site); failed != nil {
+				break
+			}
+		}
+		if bindIdx != nil {
+			bindIdx(fbr, k)
+		}
+		bindItem(fbr, v)
+		res, err := body(fbr)
+		if err != nil {
+			if err == signalContinue {
+				continue
+			} else if err == signalBreak {
+				break
+			}
+			result, failed = res, err
+			break
+		}
+	}
+	return result, failed
 }
 
 type switchCaseCompiled struct {

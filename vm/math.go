@@ -102,37 +102,68 @@ func orderStrings(op ast.Operator, x, y Value) (z Value, ok bool) {
 	if !aok || !bok {
 		return Value{}, false
 	}
-	c := strings.Compare(a, b)
-	switch op {
-	case ast.LtOp:
-		return BoxBool(c < 0), true
-	case ast.GtOp:
-		return BoxBool(c > 0), true
-	case ast.LtEqOp:
-		return BoxBool(c <= 0), true
-	case ast.GtEqOp:
-		return BoxBool(c >= 0), true
-	}
-	return Value{}, false
+	return BoxBool(ordered(op, strings.Compare(a, b))), true
 }
 
-// orderSlow is an ordering operator's path for operands that are not both
-// numbers. It stays out of line so the operator closures, which try numbers
-// first, keep their small Go stack frames.
+// ordered says whether the ordering operator op holds for operands that
+// compare as c, as cmp.Compare reports it
+func ordered(op ast.Operator, c int) bool {
+	switch op {
+	case ast.LtOp:
+		return c < 0
+	case ast.GtOp:
+		return c > 0
+	case ast.LtEqOp:
+		return c <= 0
+	}
+	return c >= 0
+}
+
+// binarySlow is an arithmetic or ordering operator's path for operands that
+// are not both numbers: strings are ordered, host types apply their own
+// operators, and anything else is an error. It stays out of line so the
+// operator closures, which try numbers first, keep their small Go stack frames.
 //
 //go:noinline
-func orderSlow(s site, op ast.Operator, x, y Value) (Value, exception) {
-	if z, ok := orderStrings(op, x, y); ok {
-		return z, nil
+func binarySlow(s site, op ast.Operator, x, y Value) (Value, exception) {
+	if op <= ast.ModOp {
+		if z, exc, ok := hostBinary(s, Op(op-ast.AddOp), x, y); ok {
+			return z, exc
+		}
+	} else {
+		if z, ok := orderStrings(op, x, y); ok {
+			return z, nil
+		}
+		if c, ok := hostCompare(x, y); ok {
+			return BoxBool(ordered(op, c)), nil
+		}
 	}
 	return Value{}, operatorError(s, op.String(), x, y)
 }
 
-// orderTest is orderSlow for a condition
+// binaryInto is binarySlow for an operator whose result is stored in dst
+//
+//go:noinline
+func binaryInto(s site, op ast.Operator, x, y Value, dst *Value) exception {
+	z, exc := binarySlow(s, op, x, y)
+	if exc == nil {
+		*dst = z
+	}
+	return exc
+}
+
+// binaryUpdate is binarySlow for an operator that updates *cell in place
+//
+//go:noinline
+func binaryUpdate(s site, op ast.Operator, cell *Value, y Value) exception {
+	return binaryInto(s, op, *cell, y, cell)
+}
+
+// orderTest is binarySlow for a condition
 //
 //go:noinline
 func orderTest(s site, op ast.Operator, x, y Value) (bool, exception) {
-	z, exc := orderSlow(s, op, x, y)
+	z, exc := binarySlow(s, op, x, y)
 	return z.IsTruthy(), exc
 }
 

@@ -940,7 +940,7 @@ The pieces, from most to least convenient:
 | sandbox stdlib, filesystem imports, or I/O per engine | `evie.Options.FS` (`embed.FS` / `io/fs.FS`; confines imports, and `fs` reads only from it and cannot write), `Options.Stdlib` (allowlist), `Options.NoStdlib`, `Options.Stdin`, `Options.Stdout` |
 | parse a multi-file program once and run in many engines | `evie.ParseFile(fsys, path)`, `ParseProject(fsys, dir)` (a nil `fsys` is the OS) or `ParseSource(name, src)` → `*evie.Bundle`, then `eng.RunBundle(ctx, b)` or `eng.LoadBundle(ctx, b)` |
 | symbols visible without an import | `eng.SetStatic` or `evie.Options.Prelude` |
-| lend a Go value to scripts as it is | `vm.NewHostType[T]("Name")` with `Method`, `Constructor`, `Wrap` |
+| lend a Go value to scripts as it is | `vm.NewHostType[T]("Name")` with `Method`, `Constructor`, `Wrap`, and operators, fields, subscripts and loops: see [Host types](#host-types) |
 | a native whose work takes a while | return `c.Async(func(ctx context.Context) (vm.Value, error) { ... })` (lifecycle-bound task) |
 | call a script function | `eng.Call("pkg.fn", goArgs...)`, or `value.Call(evieArgs...)` on a value from `eng.Lookup("pkg.fn")` |
 | run a file or a project directory | `eng.RunFile`, `eng.RunProject`, or `evie.RunFile` for a one-off |
@@ -962,6 +962,57 @@ if _, err := eng.RunFileContext(ctx, "main.ev"); errors.Is(err, context.Deadline
     fmt.Print(evie.Format(err, false)) // error[timeout]: context deadline exceeded, at the loop it was in
 }
 ```
+
+### Host types
+
+A host type lends Go values of type `T` to scripts as they are: a vector, a decimal, a file handle. Register it once, at package level, and bind `Vec.Box()` under its name so scripts can construct values and test them with `is`.
+
+```go
+type vec struct{ X, Y float64 }
+
+var Vec = vm.NewHostType[vec]("Vec")
+
+func init() {
+    Vec.Constructor(2, func(c vm.Call) (vm.Value, error) { ... return Vec.Wrap(vec{x, y}), nil })
+    Vec.String = func(v vec) string { return fmt.Sprintf("Vec(%g, %g)", v.X, v.Y) }
+
+    // operators get both operands in the order written, so one hook covers v * 2 and 2 * v
+    Vec.Binary(vm.OpAdd, func(a, b vm.Value) (vm.Value, error) {
+        x, ok1 := Vec.Unwrap(a)
+        y, ok2 := Vec.Unwrap(b)
+        if !ok1 || !ok2 {
+            return vm.Value{}, errors.ErrUnsupported // let the other operand's type try, then a normal error
+        }
+        return Vec.Wrap(vec{x.X + y.X, x.Y + y.Y}), nil
+    })
+    Vec.Neg(func(v vec) (vm.Value, error) { return Vec.Wrap(vec{-v.X, -v.Y}), nil })
+    Vec.Compare(func(a, b vec) int { return cmp.Compare(a.X, b.X) }) // < <= > >= and sort()
+
+    Vec.Field("x", func(v vec) vm.Value { return vm.BoxNumber(v.X) }, setX) // a nil setter makes it read-only
+    Vec.Index(get, set)                                                       // v[i] and v[i] = x
+    Vec.Iterate(func(v vec) iter.Seq2[vm.Value, vm.Value] { ... })            // for i, x in v
+    Vec.Method("dot", 1, dot)
+}
+```
+
+```js
+v := Vec(1, 2) + Vec(3, 4)   // Vec(4, 6)
+v.x += 1                     // fields, and compound assignment through them
+for i, x in v { ... }        // the pairs Iterate yields; `for x in v` binds the second
+[Vec(3, 0), Vec(1, 0)].sort() // ordered by Compare
+```
+
+| hook | gives scripts |
+| :-- | :-- |
+| `Binary(op, fn)` with `vm.OpAdd`, `OpSub`, `OpMul`, `OpDiv`, `OpMod` | `+ - * / %` and their compound forms such as `+=` |
+| `Neg(fn)` | unary `-v` |
+| `Compare(fn)` | `< <= > >=`, and `sort()` without a function |
+| `Equals` field | `==` and `!=`; by default values compare with Go's `==` when their type allows it, otherwise by identity |
+| `Field(name, get, set)` | `v.name` and, with a setter, `v.name = x` |
+| `Index(get, set)` | `v[key]` and, with a setter, `v[key] = x` |
+| `Iterate(fn)` | `for k, x in v`, with a Go `iter.Seq2` |
+
+A wrapped value is shared like a class instance, so a setter changes it for everyone who holds it. Hooks that only read get the value as `T`; setters get `*T`, which points into the box, so a struct type can have settable fields without being a pointer. An error a hook returns is raised at the expression that used it. The hooks run only after numbers and strings have been tried, so they cost nothing to code that does not use them.
 
 ---
 

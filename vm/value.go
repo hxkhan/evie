@@ -353,7 +353,7 @@ func (x Value) equalsSlow(y Value) bool {
 	case kindString:
 		return *(*string)(x.pointer) == *(*string)(y.pointer)
 	case kindHost:
-		return x.host().equals(y.host())
+		return hostEquals(x.pointer, y.pointer)
 	}
 
 	// default comparison
@@ -427,7 +427,7 @@ func (x Value) String() string {
 		obj := (*Error)(x.pointer)
 		return obj.Error()
 	case kindHost:
-		return x.host().String()
+		return x.hostString()
 	}
 
 	return "<unknown>"
@@ -523,7 +523,7 @@ func (x Value) TypeOf() string {
 	case kindError:
 		return "error"
 	case kindHost:
-		return x.host().typ.Name()
+		return x.hostType().typ.Name
 	}
 
 	return "<unknown>"
@@ -605,7 +605,10 @@ func (x Value) getField(k fieldKey) (field Value, ok bool) {
 		return x.boundMethod(typeError, k.id)
 
 	case kindHost:
-		return x.boundMethod(x.host().typ.typ, k.id)
+		if method, ok := x.boundMethod(x.hostType().typ, k.id); ok {
+			return method, true
+		}
+		return x.hostGet(k.id)
 	}
 
 	return Value{}, false
@@ -639,7 +642,11 @@ func (x Value) memberNames() []string {
 	case kindBuiltinType:
 		return ids((*builtinType)(x.pointer).Fields)
 	case kindHost:
-		return ids(x.host().typ.typ.Fields)
+		names := ids(x.hostType().typ.Fields)
+		for id := range x.hostType().fields {
+			names = append(names, fields.Lookup(id))
+		}
+		return names
 	case kindPackage:
 		var names []string
 		for id, g := range (*Package)(x.pointer).globals {
@@ -696,7 +703,7 @@ func (x Value) dotAccess(k fieldKey) (field Value) {
 	case kindError:
 		return typeError.Fields[k.id]
 	case kindHost:
-		return x.host().typ.typ.Fields[k.id]
+		return x.hostMember(k.id)
 	case kindPackage:
 		pkg := (*Package)(x.pointer)
 		value := pkg.globals[k.id]

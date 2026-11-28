@@ -413,7 +413,7 @@ func unmarshalToType(val Value, targetType reflect.Type) (any, error) {
 		return val, nil
 	}
 
-	if hv, _, ok := val.AsHost(); ok {
+	if hv, ok := val.AsHost(); ok {
 		if hv == nil {
 			switch targetType.Kind() {
 			case reflect.Pointer, reflect.Slice, reflect.Map, reflect.Interface:
@@ -720,7 +720,7 @@ func (v Value) toGo(seen map[unsafe.Pointer]any) any {
 	if gf, ok := v.AsGoFunc(); ok {
 		return gf
 	}
-	if hv, _, ok := v.AsHost(); ok {
+	if hv, ok := v.AsHost(); ok {
 		return hv
 	}
 	if pkg, ok := v.AsPackage(); ok {
@@ -844,10 +844,11 @@ func (v Value) encodeJSON(enc *jsontext.Encoder, seen map[unsafe.Pointer]bool) e
 		return enc.WriteToken(jsontext.EndObject)
 
 	case kindHost:
-		if m, ok := v.host().val.(json.MarshalerTo); ok {
+		hv, _ := v.AsHost()
+		if m, ok := hv.(json.MarshalerTo); ok {
 			return m.MarshalJSONTo(enc)
 		}
-		if m, ok := v.host().val.(json.Marshaler); ok {
+		if m, ok := hv.(json.Marshaler); ok {
 			data, err := m.MarshalJSON()
 			if err != nil {
 				return err

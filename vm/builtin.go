@@ -416,6 +416,17 @@ func sortNatural(data []Value) error {
 		})
 		return nil
 	}
+	if t := hostOf(data[0]); t != nil && t.compare != nil {
+		for i, v := range data {
+			if hostOf(v) != t {
+				return sortMixed(i, data[0], v)
+			}
+		}
+		slices.SortStableFunc(data, func(a, b Value) int {
+			return t.compare(a.pointer, b.pointer)
+		})
+		return nil
+	}
 	return Errorf(KindType, "sort: cannot order %s without a function; pass one, as in sort(fn(a, b) => a.age < b.age)", article(data[0]))
 }
 

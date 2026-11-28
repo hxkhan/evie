@@ -706,7 +706,7 @@ func TestHostTypes(t *testing.T) {
 		self, _ := vm.HostArg[*counter](c, 0)
 		return vm.BoxNumber(float64(self.n)), nil
 	})
-	Counter.String = func(v any) string { return "Counter(" + vm.BoxNumber(float64(v.(*counter).n)).String() + ")" }
+	Counter.String = func(v *counter) string { return "Counter(" + vm.BoxNumber(float64(v.n)).String() + ")" }
 
 	env := evie.New()
 	env.SetStatic("Counter", Counter.Box())

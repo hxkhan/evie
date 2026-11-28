@@ -166,6 +166,10 @@ func assignField(fbr *fiber, site site, obj Value, name string, index fields.ID,
 		return Value{}, nil
 	}
 
+	if hostOf(obj) != nil {
+		return assignHostField(fbr, site, obj, name, value)
+	}
+
 	return Value{}, errorAt(site, KindType, "cannot assign field '%s' on %s", name, obj.TypeOf())
 }
 
@@ -312,6 +316,9 @@ func (vm *Instance) emitFieldAssign(node ast.Assign, fa ast.FieldAccess) instruc
 				return Value{}, nil
 			}
 
+			if hostOf(*target) != nil {
+				return assignHostField(fbr, site, *target, fa.Rhs, value)
+			}
 			return Value{}, errorAt(site, KindType, "cannot assign field '%s' on %s", fa.Rhs, target.TypeOf())
 		}
 
@@ -411,6 +418,14 @@ func assignSubscriptValue(site site, target, keyVal, newVal Value) (Value, excep
 			return Value{}, exc
 		}
 		buf[idx] = b
+		return Value{}, nil
+	}
+
+	// 5. A host type's subscripts
+	if t := hostOf(target); t != nil && t.store != nil {
+		if err := t.store(target.pointer, keyVal, newVal); err != nil {
+			return Value{}, hostError(site, err)
+		}
 		return Value{}, nil
 	}
 
@@ -828,6 +843,15 @@ func subscriptValue(site site, target, indexVal Value) (Value, exception) {
 			return Value{}, indexError(site, indexVal, len(buf), "buffer")
 		}
 		return BoxNumber(float64(buf[idx])), nil
+	}
+
+	// 6. A host type's subscripts
+	if t := hostOf(target); t != nil && t.index != nil {
+		v, err := t.index(target.pointer, indexVal)
+		if err != nil {
+			return Value{}, hostError(site, err)
+		}
+		return v, nil
 	}
 
 	return Value{}, errorAt(site, KindType, "cannot index value of type '%s'", target.TypeOf())
@@ -1267,12 +1291,12 @@ func (vm *Instance) compoundOperator(node ast.MutableBinOp) func(fbr *fiber, cur
 		panic(vm.compileErrorAt(node, "unsupported compound operator '%v'", node.Operator))
 	}
 
-	symbol := node.Operator.String()
+	op := node.Operator
 	return func(fbr *fiber, current, rhs Value) (Value, exception) {
 		if result, ok := apply(current, rhs); ok {
 			return result, nil
 		}
-		return Value{}, operatorError(site, symbol, current, rhs)
+		return binarySlow(site, op, current, rhs)
 	}
 }
 
@@ -1386,6 +1410,9 @@ func (vm *Instance) emitCompoundFieldAssign(node ast.MutableBinOp, fa ast.FieldA
 				*field.Value = result
 				return Value{}, nil
 			}
+			if hostOf(obj) != nil {
+				return updateHostField(fbr, site, obj, fa.Rhs, apply, value)
+			}
 			return Value{}, errorAt(site, KindType, "cannot assign field '%s' on %s", fa.Rhs, obj.TypeOf())
 		}
 	}
@@ -1444,6 +1471,9 @@ func (vm *Instance) emitCompoundFieldAssign(node ast.MutableBinOp, fa ast.FieldA
 			return Value{}, nil
 		}
 
+		if hostOf(obj) != nil {
+			return updateHostField(fbr, site, obj, fa.Rhs, apply, value)
+		}
 		return Value{}, errorAt(site, KindType, "cannot assign field '%s' on %s", fa.Rhs, obj.TypeOf())
 	}
 }
@@ -1557,6 +1587,18 @@ func compoundSubscript(fbr *fiber, site site, apply func(fbr *fiber, current, rh
 		}
 		buf[idx] = b
 		return Value{}, nil
+	}
+
+	if t := hostOf(obj); t != nil && t.index != nil && t.store != nil {
+		current, exc := subscriptValue(site, obj, keyVal)
+		if exc != nil {
+			return current, exc
+		}
+		result, exc := apply(fbr, current, value)
+		if exc != nil {
+			return result, exc
+		}
+		return assignSubscriptValue(site, obj, keyVal, result)
 	}
 
 	return Value{}, errorAt(site, KindType, "cannot assign to subscript of type '%s'", obj.TypeOf())

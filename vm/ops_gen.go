@@ -35,7 +35,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := l.add(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "+", l, b)
+						return binarySlow(site, ast.AddOp, l, b)
 					}
 				case ast.SubOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -43,7 +43,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := l.sub(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "-", l, b)
+						return binarySlow(site, ast.SubOp, l, b)
 					}
 				case ast.MulOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -51,7 +51,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := l.mul(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "*", l, b)
+						return binarySlow(site, ast.MulOp, l, b)
 					}
 				case ast.DivOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -59,7 +59,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := l.div(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "/", l, b)
+						return binarySlow(site, ast.DivOp, l, b)
 					}
 				case ast.ModOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -70,7 +70,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := l.mod(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "%", l, b)
+						return binarySlow(site, ast.ModOp, l, b)
 					}
 				case ast.EqOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -94,7 +94,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := l.lessThan(b); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.LtOp, l, b)
+						return binarySlow(site, ast.LtOp, l, b)
 					}
 				case ast.GtOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -102,7 +102,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := l.greaterThan(b); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.GtOp, l, b)
+						return binarySlow(site, ast.GtOp, l, b)
 					}
 				case ast.LtEqOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -110,7 +110,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := l.lessThanOrEqualTo(b); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.LtEqOp, l, b)
+						return binarySlow(site, ast.LtEqOp, l, b)
 					}
 				case ast.GtEqOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -118,7 +118,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := l.greaterThanOrEqualTo(b); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.GtEqOp, l, b)
+						return binarySlow(site, ast.GtEqOp, l, b)
 					}
 				case ast.OrOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -150,7 +150,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.add(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "+", a, b)
+						return binarySlow(site, ast.AddOp, a, b)
 					}
 				case ast.SubOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -159,7 +159,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.sub(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "-", a, b)
+						return binarySlow(site, ast.SubOp, a, b)
 					}
 				case ast.MulOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -168,7 +168,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.mul(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "*", a, b)
+						return binarySlow(site, ast.MulOp, a, b)
 					}
 				case ast.DivOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -177,7 +177,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.div(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "/", a, b)
+						return binarySlow(site, ast.DivOp, a, b)
 					}
 				case ast.ModOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -189,7 +189,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.mod(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "%", a, b)
+						return binarySlow(site, ast.ModOp, a, b)
 					}
 				case ast.EqOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -216,7 +216,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.lessThan(b); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.LtOp, a, b)
+						return binarySlow(site, ast.LtOp, a, b)
 					}
 				case ast.GtOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -225,7 +225,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.greaterThan(b); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.GtOp, a, b)
+						return binarySlow(site, ast.GtOp, a, b)
 					}
 				case ast.LtEqOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -234,7 +234,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.lessThanOrEqualTo(b); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.LtEqOp, a, b)
+						return binarySlow(site, ast.LtEqOp, a, b)
 					}
 				case ast.GtEqOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -243,7 +243,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.greaterThanOrEqualTo(b); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.GtEqOp, a, b)
+						return binarySlow(site, ast.GtEqOp, a, b)
 					}
 				case ast.OrOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -273,7 +273,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.add(r); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "+", a, r)
+						return binarySlow(site, ast.AddOp, a, r)
 					}
 				case ast.SubOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -281,7 +281,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.sub(r); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "-", a, r)
+						return binarySlow(site, ast.SubOp, a, r)
 					}
 				case ast.MulOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -289,7 +289,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.mul(r); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "*", a, r)
+						return binarySlow(site, ast.MulOp, a, r)
 					}
 				case ast.DivOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -297,7 +297,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.div(r); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "/", a, r)
+						return binarySlow(site, ast.DivOp, a, r)
 					}
 				case ast.ModOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -308,7 +308,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.mod(r); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "%", a, r)
+						return binarySlow(site, ast.ModOp, a, r)
 					}
 				case ast.EqOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -332,7 +332,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.lessThan(r); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.LtOp, a, r)
+						return binarySlow(site, ast.LtOp, a, r)
 					}
 				case ast.GtOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -340,7 +340,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.greaterThan(r); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.GtOp, a, r)
+						return binarySlow(site, ast.GtOp, a, r)
 					}
 				case ast.LtEqOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -348,7 +348,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.lessThanOrEqualTo(r); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.LtEqOp, a, r)
+						return binarySlow(site, ast.LtEqOp, a, r)
 					}
 				case ast.GtEqOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -356,7 +356,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.greaterThanOrEqualTo(r); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.GtEqOp, a, r)
+						return binarySlow(site, ast.GtEqOp, a, r)
 					}
 				case ast.OrOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -395,7 +395,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.add(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "+", a, b)
+						return binarySlow(site, ast.AddOp, a, b)
 					}
 				case ast.SubOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -407,7 +407,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.sub(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "-", a, b)
+						return binarySlow(site, ast.SubOp, a, b)
 					}
 				case ast.MulOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -419,7 +419,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.mul(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "*", a, b)
+						return binarySlow(site, ast.MulOp, a, b)
 					}
 				case ast.DivOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -431,7 +431,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.div(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "/", a, b)
+						return binarySlow(site, ast.DivOp, a, b)
 					}
 				case ast.ModOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -446,7 +446,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.mod(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "%", a, b)
+						return binarySlow(site, ast.ModOp, a, b)
 					}
 				case ast.EqOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -482,7 +482,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.lessThan(b); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.LtOp, a, b)
+						return binarySlow(site, ast.LtOp, a, b)
 					}
 				case ast.GtOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -494,7 +494,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.greaterThan(b); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.GtOp, a, b)
+						return binarySlow(site, ast.GtOp, a, b)
 					}
 				case ast.LtEqOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -506,7 +506,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.lessThanOrEqualTo(b); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.LtEqOp, a, b)
+						return binarySlow(site, ast.LtEqOp, a, b)
 					}
 				case ast.GtEqOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -518,7 +518,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.greaterThanOrEqualTo(b); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.GtEqOp, a, b)
+						return binarySlow(site, ast.GtEqOp, a, b)
 					}
 				}
 			}
@@ -538,7 +538,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := a.add(r); ok {
 						return result, nil
 					}
-					return Value{}, operatorError(site, "+", a, r)
+					return binarySlow(site, ast.AddOp, a, r)
 				}
 			case ast.SubOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -549,7 +549,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := a.sub(r); ok {
 						return result, nil
 					}
-					return Value{}, operatorError(site, "-", a, r)
+					return binarySlow(site, ast.SubOp, a, r)
 				}
 			case ast.MulOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -560,7 +560,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := a.mul(r); ok {
 						return result, nil
 					}
-					return Value{}, operatorError(site, "*", a, r)
+					return binarySlow(site, ast.MulOp, a, r)
 				}
 			case ast.DivOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -571,7 +571,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := a.div(r); ok {
 						return result, nil
 					}
-					return Value{}, operatorError(site, "/", a, r)
+					return binarySlow(site, ast.DivOp, a, r)
 				}
 			case ast.ModOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -585,7 +585,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := a.mod(r); ok {
 						return result, nil
 					}
-					return Value{}, operatorError(site, "%", a, r)
+					return binarySlow(site, ast.ModOp, a, r)
 				}
 			case ast.EqOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -618,7 +618,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := a.lessThan(r); ok {
 						return result, nil
 					}
-					return orderSlow(site, ast.LtOp, a, r)
+					return binarySlow(site, ast.LtOp, a, r)
 				}
 			case ast.GtOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -629,7 +629,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := a.greaterThan(r); ok {
 						return result, nil
 					}
-					return orderSlow(site, ast.GtOp, a, r)
+					return binarySlow(site, ast.GtOp, a, r)
 				}
 			case ast.LtEqOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -640,7 +640,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := a.lessThanOrEqualTo(r); ok {
 						return result, nil
 					}
-					return orderSlow(site, ast.LtEqOp, a, r)
+					return binarySlow(site, ast.LtEqOp, a, r)
 				}
 			case ast.GtEqOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -651,7 +651,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := a.greaterThanOrEqualTo(r); ok {
 						return result, nil
 					}
-					return orderSlow(site, ast.GtEqOp, a, r)
+					return binarySlow(site, ast.GtEqOp, a, r)
 				}
 			}
 		}
@@ -673,7 +673,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.add(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "+", a, b)
+						return binarySlow(site, ast.AddOp, a, b)
 					}
 				case ast.SubOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -685,7 +685,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.sub(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "-", a, b)
+						return binarySlow(site, ast.SubOp, a, b)
 					}
 				case ast.MulOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -697,7 +697,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.mul(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "*", a, b)
+						return binarySlow(site, ast.MulOp, a, b)
 					}
 				case ast.DivOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -709,7 +709,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.div(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "/", a, b)
+						return binarySlow(site, ast.DivOp, a, b)
 					}
 				case ast.ModOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -724,7 +724,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.mod(b); ok {
 							return result, nil
 						}
-						return Value{}, operatorError(site, "%", a, b)
+						return binarySlow(site, ast.ModOp, a, b)
 					}
 				case ast.EqOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -760,7 +760,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.lessThan(b); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.LtOp, a, b)
+						return binarySlow(site, ast.LtOp, a, b)
 					}
 				case ast.GtOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -772,7 +772,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.greaterThan(b); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.GtOp, a, b)
+						return binarySlow(site, ast.GtOp, a, b)
 					}
 				case ast.LtEqOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -784,7 +784,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.lessThanOrEqualTo(b); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.LtEqOp, a, b)
+						return binarySlow(site, ast.LtEqOp, a, b)
 					}
 				case ast.GtEqOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -796,7 +796,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 						if result, ok := a.greaterThanOrEqualTo(b); ok {
 							return result, nil
 						}
-						return orderSlow(site, ast.GtEqOp, a, b)
+						return binarySlow(site, ast.GtEqOp, a, b)
 					}
 				}
 			}
@@ -816,7 +816,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := l.add(b); ok {
 						return result, nil
 					}
-					return Value{}, operatorError(site, "+", l, b)
+					return binarySlow(site, ast.AddOp, l, b)
 				}
 			case ast.SubOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -827,7 +827,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := l.sub(b); ok {
 						return result, nil
 					}
-					return Value{}, operatorError(site, "-", l, b)
+					return binarySlow(site, ast.SubOp, l, b)
 				}
 			case ast.MulOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -838,7 +838,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := l.mul(b); ok {
 						return result, nil
 					}
-					return Value{}, operatorError(site, "*", l, b)
+					return binarySlow(site, ast.MulOp, l, b)
 				}
 			case ast.DivOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -849,7 +849,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := l.div(b); ok {
 						return result, nil
 					}
-					return Value{}, operatorError(site, "/", l, b)
+					return binarySlow(site, ast.DivOp, l, b)
 				}
 			case ast.ModOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -863,7 +863,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := l.mod(b); ok {
 						return result, nil
 					}
-					return Value{}, operatorError(site, "%", l, b)
+					return binarySlow(site, ast.ModOp, l, b)
 				}
 			case ast.EqOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -896,7 +896,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := l.lessThan(b); ok {
 						return result, nil
 					}
-					return orderSlow(site, ast.LtOp, l, b)
+					return binarySlow(site, ast.LtOp, l, b)
 				}
 			case ast.GtOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -907,7 +907,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := l.greaterThan(b); ok {
 						return result, nil
 					}
-					return orderSlow(site, ast.GtOp, l, b)
+					return binarySlow(site, ast.GtOp, l, b)
 				}
 			case ast.LtEqOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -918,7 +918,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := l.lessThanOrEqualTo(b); ok {
 						return result, nil
 					}
-					return orderSlow(site, ast.LtEqOp, l, b)
+					return binarySlow(site, ast.LtEqOp, l, b)
 				}
 			case ast.GtEqOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -929,7 +929,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 					if result, ok := l.greaterThanOrEqualTo(b); ok {
 						return result, nil
 					}
-					return orderSlow(site, ast.GtEqOp, l, b)
+					return binarySlow(site, ast.GtEqOp, l, b)
 				}
 			}
 		}
@@ -953,7 +953,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 			if result, ok := a.add(b); ok {
 				return result, nil
 			}
-			return Value{}, operatorError(site, "+", a, b)
+			return binarySlow(site, ast.AddOp, a, b)
 		}
 	case ast.SubOp:
 		return func(fbr *fiber) (Value, exception) {
@@ -968,7 +968,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 			if result, ok := a.sub(b); ok {
 				return result, nil
 			}
-			return Value{}, operatorError(site, "-", a, b)
+			return binarySlow(site, ast.SubOp, a, b)
 		}
 	case ast.MulOp:
 		return func(fbr *fiber) (Value, exception) {
@@ -983,7 +983,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 			if result, ok := a.mul(b); ok {
 				return result, nil
 			}
-			return Value{}, operatorError(site, "*", a, b)
+			return binarySlow(site, ast.MulOp, a, b)
 		}
 	case ast.DivOp:
 		return func(fbr *fiber) (Value, exception) {
@@ -998,7 +998,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 			if result, ok := a.div(b); ok {
 				return result, nil
 			}
-			return Value{}, operatorError(site, "/", a, b)
+			return binarySlow(site, ast.DivOp, a, b)
 		}
 	case ast.ModOp:
 		return func(fbr *fiber) (Value, exception) {
@@ -1016,7 +1016,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 			if result, ok := a.mod(b); ok {
 				return result, nil
 			}
-			return Value{}, operatorError(site, "%", a, b)
+			return binarySlow(site, ast.ModOp, a, b)
 		}
 	case ast.EqOp:
 		return func(fbr *fiber) (Value, exception) {
@@ -1061,7 +1061,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 			if result, ok := a.lessThan(b); ok {
 				return result, nil
 			}
-			return orderSlow(site, ast.LtOp, a, b)
+			return binarySlow(site, ast.LtOp, a, b)
 		}
 	case ast.GtOp:
 		return func(fbr *fiber) (Value, exception) {
@@ -1076,7 +1076,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 			if result, ok := a.greaterThan(b); ok {
 				return result, nil
 			}
-			return orderSlow(site, ast.GtOp, a, b)
+			return binarySlow(site, ast.GtOp, a, b)
 		}
 	case ast.LtEqOp:
 		return func(fbr *fiber) (Value, exception) {
@@ -1091,7 +1091,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 			if result, ok := a.lessThanOrEqualTo(b); ok {
 				return result, nil
 			}
-			return orderSlow(site, ast.LtEqOp, a, b)
+			return binarySlow(site, ast.LtEqOp, a, b)
 		}
 	case ast.GtEqOp:
 		return func(fbr *fiber) (Value, exception) {
@@ -1106,7 +1106,7 @@ func (vm *Instance) emitBinOp(node ast.BinOp) instruction {
 			if result, ok := a.greaterThanOrEqualTo(b); ok {
 				return result, nil
 			}
-			return orderSlow(site, ast.GtEqOp, a, b)
+			return binarySlow(site, ast.GtEqOp, a, b)
 		}
 	case ast.OrOp:
 		return func(fbr *fiber) (Value, exception) {
@@ -1175,7 +1175,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 							*cell = result
 							return Value{}, nil
 						}
-						return Value{}, operatorError(site, "+", *cell, b)
+						return Value{}, binaryUpdate(site, ast.AddOp, cell, b)
 					}
 				case ast.SubOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -1185,7 +1185,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 							*cell = result
 							return Value{}, nil
 						}
-						return Value{}, operatorError(site, "-", *cell, b)
+						return Value{}, binaryUpdate(site, ast.SubOp, cell, b)
 					}
 				case ast.MulOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -1195,7 +1195,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 							*cell = result
 							return Value{}, nil
 						}
-						return Value{}, operatorError(site, "*", *cell, b)
+						return Value{}, binaryUpdate(site, ast.MulOp, cell, b)
 					}
 				case ast.DivOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -1205,7 +1205,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 							*cell = result
 							return Value{}, nil
 						}
-						return Value{}, operatorError(site, "/", *cell, b)
+						return Value{}, binaryUpdate(site, ast.DivOp, cell, b)
 					}
 				case ast.ModOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -1219,7 +1219,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 							*cell = result
 							return Value{}, nil
 						}
-						return Value{}, operatorError(site, "%", *cell, b)
+						return Value{}, binaryUpdate(site, ast.ModOp, cell, b)
 					}
 				}
 			}
@@ -1238,7 +1238,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 							*cell = result
 							return Value{}, nil
 						}
-						return Value{}, operatorError(site, "+", *cell, rhs)
+						return Value{}, binaryUpdate(site, ast.AddOp, cell, rhs)
 					}
 				case ast.SubOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -1247,7 +1247,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 							*cell = result
 							return Value{}, nil
 						}
-						return Value{}, operatorError(site, "-", *cell, rhs)
+						return Value{}, binaryUpdate(site, ast.SubOp, cell, rhs)
 					}
 				case ast.MulOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -1256,7 +1256,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 							*cell = result
 							return Value{}, nil
 						}
-						return Value{}, operatorError(site, "*", *cell, rhs)
+						return Value{}, binaryUpdate(site, ast.MulOp, cell, rhs)
 					}
 				case ast.DivOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -1265,7 +1265,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 							*cell = result
 							return Value{}, nil
 						}
-						return Value{}, operatorError(site, "/", *cell, rhs)
+						return Value{}, binaryUpdate(site, ast.DivOp, cell, rhs)
 					}
 				case ast.ModOp:
 					return func(fbr *fiber) (Value, exception) {
@@ -1278,7 +1278,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 							*cell = result
 							return Value{}, nil
 						}
-						return Value{}, operatorError(site, "%", *cell, rhs)
+						return Value{}, binaryUpdate(site, ast.ModOp, cell, rhs)
 					}
 				}
 			}
@@ -1302,7 +1302,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 						*cell = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "+", *cell, b)
+					return Value{}, binaryUpdate(site, ast.AddOp, cell, b)
 				}
 			case ast.SubOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -1315,7 +1315,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 						*cell = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "-", *cell, b)
+					return Value{}, binaryUpdate(site, ast.SubOp, cell, b)
 				}
 			case ast.MulOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -1328,7 +1328,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 						*cell = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "*", *cell, b)
+					return Value{}, binaryUpdate(site, ast.MulOp, cell, b)
 				}
 			case ast.DivOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -1341,7 +1341,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 						*cell = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "/", *cell, b)
+					return Value{}, binaryUpdate(site, ast.DivOp, cell, b)
 				}
 			case ast.ModOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -1358,7 +1358,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 						*cell = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "%", *cell, b)
+					return Value{}, binaryUpdate(site, ast.ModOp, cell, b)
 				}
 			}
 		}
@@ -1378,7 +1378,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 					*cell = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "+", *cell, b)
+				return Value{}, binaryUpdate(site, ast.AddOp, cell, b)
 			}
 		case ast.SubOp:
 			return func(fbr *fiber) (Value, exception) {
@@ -1391,7 +1391,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 					*cell = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "-", *cell, b)
+				return Value{}, binaryUpdate(site, ast.SubOp, cell, b)
 			}
 		case ast.MulOp:
 			return func(fbr *fiber) (Value, exception) {
@@ -1404,7 +1404,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 					*cell = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "*", *cell, b)
+				return Value{}, binaryUpdate(site, ast.MulOp, cell, b)
 			}
 		case ast.DivOp:
 			return func(fbr *fiber) (Value, exception) {
@@ -1417,7 +1417,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 					*cell = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "/", *cell, b)
+				return Value{}, binaryUpdate(site, ast.DivOp, cell, b)
 			}
 		case ast.ModOp:
 			return func(fbr *fiber) (Value, exception) {
@@ -1434,7 +1434,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 					*cell = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "%", *cell, b)
+				return Value{}, binaryUpdate(site, ast.ModOp, cell, b)
 			}
 		}
 
@@ -1459,7 +1459,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 					*cell = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "+", *cell, b)
+				return Value{}, binaryUpdate(site, ast.AddOp, cell, b)
 			}
 		case ast.SubOp:
 			return func(fbr *fiber) (Value, exception) {
@@ -1471,7 +1471,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 					*cell = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "-", *cell, b)
+				return Value{}, binaryUpdate(site, ast.SubOp, cell, b)
 			}
 		case ast.MulOp:
 			return func(fbr *fiber) (Value, exception) {
@@ -1483,7 +1483,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 					*cell = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "*", *cell, b)
+				return Value{}, binaryUpdate(site, ast.MulOp, cell, b)
 			}
 		case ast.DivOp:
 			return func(fbr *fiber) (Value, exception) {
@@ -1495,7 +1495,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 					*cell = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "/", *cell, b)
+				return Value{}, binaryUpdate(site, ast.DivOp, cell, b)
 			}
 		case ast.ModOp:
 			return func(fbr *fiber) (Value, exception) {
@@ -1511,7 +1511,7 @@ func (vm *Instance) emitMutableBinOp(node ast.MutableBinOp) instruction {
 					*cell = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "%", *cell, b)
+				return Value{}, binaryUpdate(site, ast.ModOp, cell, b)
 			}
 		}
 	}
@@ -1546,7 +1546,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 						s[di] = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "+", a, b)
+					return Value{}, binaryInto(site, ast.AddOp, a, b, &s[di])
 				}, true
 			case ast.SubOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -1556,7 +1556,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 						s[di] = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "-", a, b)
+					return Value{}, binaryInto(site, ast.SubOp, a, b, &s[di])
 				}, true
 			case ast.MulOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -1566,7 +1566,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 						s[di] = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "*", a, b)
+					return Value{}, binaryInto(site, ast.MulOp, a, b, &s[di])
 				}, true
 			case ast.DivOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -1576,7 +1576,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 						s[di] = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "/", a, b)
+					return Value{}, binaryInto(site, ast.DivOp, a, b, &s[di])
 				}, true
 			case ast.ModOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -1590,7 +1590,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 						s[di] = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "%", a, b)
+					return Value{}, binaryInto(site, ast.ModOp, a, b, &s[di])
 				}, true
 			}
 		}
@@ -1608,7 +1608,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 						s[di] = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "+", a, r)
+					return Value{}, binaryInto(site, ast.AddOp, a, r, &s[di])
 				}, true
 			case ast.SubOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -1618,7 +1618,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 						s[di] = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "-", a, r)
+					return Value{}, binaryInto(site, ast.SubOp, a, r, &s[di])
 				}, true
 			case ast.MulOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -1628,7 +1628,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 						s[di] = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "*", a, r)
+					return Value{}, binaryInto(site, ast.MulOp, a, r, &s[di])
 				}, true
 			case ast.DivOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -1638,7 +1638,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 						s[di] = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "/", a, r)
+					return Value{}, binaryInto(site, ast.DivOp, a, r, &s[di])
 				}, true
 			case ast.ModOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -1652,7 +1652,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 						s[di] = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "%", a, r)
+					return Value{}, binaryInto(site, ast.ModOp, a, r, &s[di])
 				}, true
 			}
 		}
@@ -1673,7 +1673,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 						s[di] = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "+", l, b)
+					return Value{}, binaryInto(site, ast.AddOp, l, b, &s[di])
 				}, true
 			case ast.SubOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -1683,7 +1683,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 						s[di] = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "-", l, b)
+					return Value{}, binaryInto(site, ast.SubOp, l, b, &s[di])
 				}, true
 			case ast.MulOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -1693,7 +1693,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 						s[di] = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "*", l, b)
+					return Value{}, binaryInto(site, ast.MulOp, l, b, &s[di])
 				}, true
 			case ast.DivOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -1703,7 +1703,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 						s[di] = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "/", l, b)
+					return Value{}, binaryInto(site, ast.DivOp, l, b, &s[di])
 				}, true
 			case ast.ModOp:
 				return func(fbr *fiber) (Value, exception) {
@@ -1717,7 +1717,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 						s[di] = result
 						return Value{}, nil
 					}
-					return Value{}, operatorError(site, "%", l, b)
+					return Value{}, binaryInto(site, ast.ModOp, l, b, &s[di])
 				}, true
 			}
 		}
@@ -1742,7 +1742,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 					s[di] = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "+", a, b)
+				return Value{}, binaryInto(site, ast.AddOp, a, b, &s[di])
 			}, true
 		case ast.SubOp:
 			left := vm.compile(bin.Lhs)
@@ -1757,7 +1757,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 					s[di] = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "-", a, b)
+				return Value{}, binaryInto(site, ast.SubOp, a, b, &s[di])
 			}, true
 		case ast.MulOp:
 			left := vm.compile(bin.Lhs)
@@ -1772,7 +1772,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 					s[di] = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "*", a, b)
+				return Value{}, binaryInto(site, ast.MulOp, a, b, &s[di])
 			}, true
 		case ast.DivOp:
 			left := vm.compile(bin.Lhs)
@@ -1787,7 +1787,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 					s[di] = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "/", a, b)
+				return Value{}, binaryInto(site, ast.DivOp, a, b, &s[di])
 			}, true
 		case ast.ModOp:
 			left := vm.compile(bin.Lhs)
@@ -1806,7 +1806,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 					s[di] = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "%", a, b)
+				return Value{}, binaryInto(site, ast.ModOp, a, b, &s[di])
 			}, true
 		}
 	}
@@ -1827,7 +1827,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 					fbr.stack[fbr.base+di] = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "+", a, r)
+				return Value{}, binaryInto(site, ast.AddOp, a, r, &fbr.stack[fbr.base+di])
 			}, true
 		case ast.SubOp:
 			left := vm.compile(bin.Lhs)
@@ -1840,7 +1840,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 					fbr.stack[fbr.base+di] = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "-", a, r)
+				return Value{}, binaryInto(site, ast.SubOp, a, r, &fbr.stack[fbr.base+di])
 			}, true
 		case ast.MulOp:
 			left := vm.compile(bin.Lhs)
@@ -1853,7 +1853,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 					fbr.stack[fbr.base+di] = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "*", a, r)
+				return Value{}, binaryInto(site, ast.MulOp, a, r, &fbr.stack[fbr.base+di])
 			}, true
 		case ast.DivOp:
 			left := vm.compile(bin.Lhs)
@@ -1866,7 +1866,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 					fbr.stack[fbr.base+di] = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "/", a, r)
+				return Value{}, binaryInto(site, ast.DivOp, a, r, &fbr.stack[fbr.base+di])
 			}, true
 		case ast.ModOp:
 			left := vm.compile(bin.Lhs)
@@ -1883,7 +1883,7 @@ func (vm *Instance) compileLocalBinAssign(dest local, bin ast.BinOp) (instructio
 					fbr.stack[fbr.base+di] = result
 					return Value{}, nil
 				}
-				return Value{}, operatorError(site, "%", a, r)
+				return Value{}, binaryInto(site, ast.ModOp, a, r, &fbr.stack[fbr.base+di])
 			}, true
 		}
 	}

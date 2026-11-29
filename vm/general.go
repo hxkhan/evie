@@ -67,7 +67,7 @@ type runtime struct {
 	packageOrder []string            // compiled Evie module IDs in load order
 	scriptInfo   *funcInfoStatic     // last compiled bare script when Options.DebugInfo is set
 	fibers       sync.Pool           // pooled fibers for this vm
-	runner       sync.Mutex          // held by the fiber that is executing evie code
+	runner       runner              // held by the fiber that is executing evie code
 	wg           sync.WaitGroup      // wait for all fibers to complete
 	registry     sync.RWMutex        // guards packages, byName, packageOrder and the prelude's symbols, which hosts read while code loads
 	stdout       io.Writer           // where echo writes
@@ -567,9 +567,9 @@ func (cp *compiler) addToCaptured(scroll int, index int) (idx int) {
 }
 
 func (rt *runtime) acquire() {
-	rt.runner.Lock()
+	rt.runner.acquire()
 }
 
 func (rt *runtime) release() {
-	rt.runner.Unlock()
+	rt.runner.release()
 }

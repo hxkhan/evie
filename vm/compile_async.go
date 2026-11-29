@@ -8,16 +8,18 @@ import (
 )
 
 // spawn runs fn with params on a new fiber of its own and returns the task that
-// settles with the outcome. The fiber waits for the instance runner before it
-// executes any evie code, and it stops when its parent's run is stopped or when
-// the task itself is cancelled.
+// settles with the outcome. The fiber starts once the instance runner is its,
+// after everyone that was waiting for it when the task was spawned, and it
+// stops when its parent's run is stopped or when the task itself is cancelled.
 func (vm *Instance) spawn(parent *fiber, fn *userFn, params []Value) *Task {
 	task := newTaskInstance()
 	stop := vm.rt.newTaskStopper(parent.stop)
 	task.stop = stop
-	vm.rt.wg.Go(func() {
+	vm.rt.wg.Add(1)
+	vm.rt.runner.schedule(func() { // tasks run in the order they were started
+		defer vm.rt.wg.Done()
 		fbr := vm.takeFiber(stop)
-		fbr.lock()
+		fbr.running = true
 		result, exc := fbr.runTask(fn, params)
 		fbr.unlock()
 		vm.releaseFiber(fbr)
@@ -43,9 +45,11 @@ func (vm *Instance) spawnNative(parent *fiber, fn *GoFunc, params []Value) *Task
 	task := newTaskInstance()
 	stop := vm.rt.newTaskStopper(parent.stop)
 	task.stop = stop
-	vm.rt.wg.Go(func() {
+	vm.rt.wg.Add(1)
+	vm.rt.runner.schedule(func() { // tasks run in the order they were started
+		defer vm.rt.wg.Done()
 		fbr := vm.takeFiber(stop)
-		fbr.lock()
+		fbr.running = true
 		result, exc := fn.callGuarded(fbr, params...)
 		fbr.unlock()
 		vm.releaseFiber(fbr)

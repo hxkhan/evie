@@ -867,6 +867,7 @@ fn main() {
 
 - **No data races**: a script cannot corrupt memory or crash the host by sharing values between tasks.
 - **Cooperative handover**: a task spawned with `go` starts running when the current fiber yields: it awaits, finishes, or calls a function that waits.
+- **First come, first served**: fibers take turns in the order they became ready. Tasks start in the order they were spawned, and a fiber that yields goes behind every fiber already waiting, so `time.wait(0)` lets all of them run before it continues.
 - **Parallelism across instances**: to use several cores, a host runs several `vm.Instance`s. Each has its own heap; nothing is shared between them.
 
 ---

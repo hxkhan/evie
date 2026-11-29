@@ -895,6 +895,45 @@ func TestConcurrency(t *testing.T) {
 	assertBool(t, run(t, codeBlocking), true)
 }
 
+// Tasks take turns first come first served: they start in the order they were
+// spawned, and one that yields goes behind the tasks waiting for their turn.
+func TestTaskTurns(t *testing.T) {
+	order := run(t, `
+	package main
+	var log := []
+	fn say(i) { log.push(i) }
+	fn main() {
+		ts := []
+		for i in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] { ts.push(go say(i)) }
+		log.push("spawned")
+		await.all(ts)
+		return log
+	}
+	`)
+	if got := order.String(); got != `["spawned", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]` {
+		t.Fatalf("tasks ran in order %s", got)
+	}
+
+	// a yield lets every waiting task run before the yielder continues
+	interleaved := run(t, `
+	package main imports("time")
+	var log := []
+	fn worker(name) {
+		for i in [1, 2, 3] {
+			log.push(name.repeat(i))
+			time.wait(0)
+		}
+	}
+	fn main() {
+		await.all(go worker("a"), go worker("b"), go worker("c"))
+		return log
+	}
+	`)
+	if got := interleaved.String(); got != `["a", "b", "c", "aa", "bb", "cc", "aaa", "bbb", "ccc"]` {
+		t.Fatalf("yields interleaved as %s", got)
+	}
+}
+
 func TestClassConcurrency(t *testing.T) {
 	// 1. Independent class instances in separate tasks
 	codeParallel := `

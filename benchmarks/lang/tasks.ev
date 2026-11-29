@@ -1,4 +1,4 @@
-// Concurrency: spawning many short tasks, awaiting individually and with await.all, plus parallel CPU work.
+// Concurrency: spawning many short tasks, awaiting individually and with await.all, plus CPU work split across tasks.
 // expect: 51185672
 package main
 
@@ -45,7 +45,7 @@ fn main() {
         r += 1
     }
 
-    // parallel CPU-bound fibers (scales with cores)
+    // CPU-bound fibers, which take turns on one runner
     results := await.all(go fib(27), go fib(27), go fib(27), go fib(27))
     for v in results {
         total += v

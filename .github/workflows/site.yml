@@ -50,6 +50,7 @@ jobs:
         env:
           # a project page lives under /<repository>/; use / for a custom domain
           SITE_BASE: /${{ github.event.repository.name }}/
+          SITE_ORIGIN: https://${{ github.repository_owner }}.github.io
         run: npm run build
 
       - name: Test the interpreter

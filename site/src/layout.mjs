@@ -3,6 +3,9 @@
 
 export const repoURL = "https://github.com/hxkhan/evie";
 
+// where the site is served from, for the absolute links that link previews need
+const origin = process.env.SITE_ORIGIN ?? "https://hxkhan.github.io";
+
 // the mark: a lowercase e drawn as one stroke inside a warm disc
 export const mark = `<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15"/><path d="M9.2 16.6h13.6a6.9 6.9 0 1 0-2.2 5.1"/></svg>`;
 
@@ -17,6 +20,15 @@ export function head({ title, description, base, entry }) {
 <title>${title}</title>
 <meta name="description" content="${description}">
 <link rel="icon" href="${base}favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Evie">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${description}">
+<meta property="og:image" content="${origin}${base}social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Evie, a fast scripting language for Go programs, next to a short program that awaits two tasks">
+<meta name="twitter:card" content="summary_large_image">
 ${themeScript}
 <script type="module" src="${entry}"></script>
 </head>`;

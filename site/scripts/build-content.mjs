@@ -1,5 +1,5 @@
 // Generates the site's pages from the repository: the guide from
-// docs/syntax.md, Getting Started from the README, the playground's examples
+// docs/syntax.md and docs/getting-started.md, the playground's examples
 // from src/samples, and the home and playground pages from src/pages, each
 // with the shared header and footer. Run it before vite; it writes
 // index.html, play/, docs/ and src/generated/, which are not committed.
@@ -110,9 +110,8 @@ const sections = parts.slice(1).map((chunk, i) => {
   return { number: i + 1, rawTitle, title, slug: slugify(rawTitle), md, subs };
 });
 
-// Getting Started comes from the README's setup section
-const readme = read("README.md");
-const setup = (readme.match(/^## Setup & Quick Start\n([\s\S]*?)\n---/m) ?? [, ""])[1].trim();
+// Getting started comes from docs/getting-started.md, its sections one level down
+const setup = read("docs/getting-started.md").replace(/^# .*\n/, "").replace(/^## /gm, "### ").trim();
 
 const inline = (s) => new Marked().parseInline(s);
 
@@ -170,7 +169,7 @@ const md = markdown("docs/syntax.md");
 const overviewHTML =
   md.parse(intro) +
   `<h2 id="getting-started"><a class="anchor" href="#getting-started" aria-hidden="true">#</a>Getting started</h2>\n` +
-  markdown("README.md").parse(setup.replace(/^### /gm, "### "));
+  markdown("docs/getting-started.md").parse(setup);
 const overviewSubs = [{ title: "Getting started", id: "getting-started" }, ...[...setup.matchAll(/^### (.+)$/gm)].map((m) => ({ title: m[1], id: slugify(m[1]) }))];
 
 rmSync(join(site, "docs"), { recursive: true, force: true });

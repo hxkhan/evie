@@ -7,7 +7,7 @@
   "scripts": {
     "wasm": "node scripts/build-wasm.mjs",
     "content": "node scripts/build-content.mjs",
-    "social": "node scripts/build-social.mjs",
+    "images": "node scripts/build-images.mjs",
     "dev": "npm run content && vite",
     "build": "npm run wasm && npm run content && tsc --noEmit && vite build",
     "preview": "vite preview",

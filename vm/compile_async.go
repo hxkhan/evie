@@ -317,6 +317,9 @@ func (vm *Instance) emitAwaitAny(node ast.AwaitAny) instruction {
 		if len(tasks) == 0 {
 			return Value{}, errorAt(site, KindValue, "await.any needs at least one task")
 		}
+		if awaitsInAtomic(fbr, tasks) {
+			return Value{}, awaitInAtomic().at(site)
+		}
 
 		// Check if any item is already a resolved non-task or completed task without error
 		var pending []*Task
@@ -371,6 +374,9 @@ func (vm *Instance) emitAwaitRace(node ast.AwaitRace) instruction {
 		if len(tasks) == 0 {
 			return Value{}, errorAt(site, KindValue, "await.race needs at least one task")
 		}
+		if awaitsInAtomic(fbr, tasks) {
+			return Value{}, awaitInAtomic().at(site)
+		}
 
 		// Check if any item is already a non-task or completed task
 		for i, t := range tasks {
@@ -419,6 +425,9 @@ func (vm *Instance) emitAwaitTimeout(node ast.AwaitTimeout) instruction {
 		task, isTask := v.AsTask()
 		if !isTask {
 			return v, nil
+		}
+		if fbr.atomic > 0 {
+			return Value{}, awaitInAtomic().at(site)
 		}
 
 		if task.isDone() {

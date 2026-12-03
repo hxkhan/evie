@@ -95,6 +95,8 @@ func Walk(node Node, visit func(Node) bool) {
 		Walk(n.Default, visit)
 	case Catch:
 		Walk(n.Action, visit)
+	case Atomic:
+		Walk(n.Action, visit)
 	case Go:
 		Walk(n.Fn, visit)
 	case Await:

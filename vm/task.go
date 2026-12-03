@@ -147,6 +147,9 @@ func (t *Task) outcomeFor(fbr *fiber) (Value, exception) {
 // stopped fails with the stop's error, which only the run that was stopped
 // cannot catch.
 func (t *Task) await(fbr *fiber) (Value, exception) {
+	if fbr != nil && fbr.atomic > 0 {
+		return Value{}, awaitInAtomic()
+	}
 	if fbr == nil {
 		<-t.done
 		return t.outcome()

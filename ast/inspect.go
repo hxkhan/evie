@@ -51,6 +51,8 @@ func Inspect(node Node, visit func(Node) bool) {
 		Inspect(n.Value, visit)
 	case Catch:
 		Inspect(n.Action, visit)
+	case Atomic:
+		Inspect(n.Action, visit)
 	case Conditional:
 		Inspect(n.Condition, visit)
 		Inspect(n.Action, visit)

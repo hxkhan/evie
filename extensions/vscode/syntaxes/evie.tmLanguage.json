@@ -137,7 +137,7 @@
 				{
 					"comment": "Control flow keywords",
 					"name": "keyword.control.evie",
-					"match": "\\b(if|else|while|for|in|continue|break|return|switch|case|default|throw|is|catch|go)\\b"
+					"match": "\\b(if|else|while|for|in|continue|break|return|switch|case|default|throw|is|catch|go|atomic)\\b"
 				},
 				{
 					"comment": "Declaration keywords",

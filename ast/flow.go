@@ -38,6 +38,13 @@ type Catch struct {
 	Action Node // [required]
 }
 
+// Atomic is `atomic { ... }`: no other task of the instance runs until Action
+// ends, even while it waits on the outside world
+type Atomic struct {
+	diag.Pos
+	Action Node // [required]
+}
+
 // Continue is a continue statement
 type Continue struct {
 	diag.Pos
@@ -84,6 +91,11 @@ func (node Conditional) String() string {
 // String returns the loop as Evie source
 func (node While) String() string {
 	return fmt.Sprintf("while (%v) %v", node.Condition, node.Action)
+}
+
+// String returns the block as Evie source
+func (node Atomic) String() string {
+	return fmt.Sprintf("atomic %v", node.Action)
 }
 
 // String returns the loop as Evie source

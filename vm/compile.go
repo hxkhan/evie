@@ -97,6 +97,9 @@ func (vm *Instance) compile(node ast.Node) instruction {
 	case ast.Catch:
 		return vm.emitCatch(node)
 
+	case ast.Atomic:
+		return vm.emitAtomic(node)
+
 	case ast.Fn:
 		return vm.emitFn(node)
 

@@ -392,7 +392,7 @@ func (vm *Instance) compileSessionInit(pkg *Package, stmts []ast.Node, redeclTar
 func isSessionExpr(node ast.Node) bool {
 	switch n := node.(type) {
 	case ast.Decl, ast.Assign, ast.MutableBinOp, ast.Return, ast.Throw, ast.Block, ast.Echo,
-		ast.Conditional, ast.While, ast.For, ast.Switch, ast.Break, ast.Continue, ast.ClassDefinition:
+		ast.Conditional, ast.While, ast.For, ast.Switch, ast.Break, ast.Continue, ast.ClassDefinition, ast.Atomic:
 		return false
 	case ast.Fn:
 		return n.UsedAsExpr

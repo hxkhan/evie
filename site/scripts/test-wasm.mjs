@@ -68,7 +68,7 @@ const expected = {
   closures: "fib(70) = 190392490709135",
   errors: "total: 3.5",
   parallel: "caught: await.timeout",
-  shared: "5 of 5 went through, leaving -50",
+  shared: "5 of 5 went through, leaving -50\n3 of 5 went through, leaving 10",
   temperatures: "98.6F is 37C",
   fib: "fib(30) = 832040",
 };

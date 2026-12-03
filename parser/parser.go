@@ -139,7 +139,7 @@ func isClosing(tok token.Token) bool {
 
 // startsStatement holds the words that begin a statement and cannot appear
 // inside parentheses or brackets
-var startsStatement = []string{"var", "const", "class", "if", "while", "for", "return", "switch", "break", "continue", "echo"}
+var startsStatement = []string{"var", "const", "class", "if", "while", "for", "return", "switch", "break", "continue", "echo", "atomic"}
 
 // statement parses one statement. A syntax error in it does not end parsing:
 // the error is recorded, the rest of the statement is skipped, and parsing
@@ -244,6 +244,7 @@ var keywords = []string{
 	"is",
 	"await", "go",
 	"catch", "throw",
+	"atomic",
 	"while", "break", "continue",
 	"for", "in",
 }
@@ -523,6 +524,11 @@ func (ps *parser) handleWords(main token.Token, asExpr bool, precedenceLevel int
 		return ps.parseConditional(main)
 	case "while":
 		return ps.parseWhile(main)
+	case "atomic":
+		if !ps.consume("{") {
+			ps.expected("'{' after atomic", main, "")
+		}
+		return ast.Atomic{Pos: main.Pos, Action: ps.parseBlock(ps.last)}
 	case "for":
 		return ps.parseFor(main)
 	case "switch":

@@ -870,6 +870,38 @@ fn main() {
 - **First come, first served**: fibers take turns in the order they became ready. Tasks start in the order they were spawned, and a fiber that yields goes behind every fiber already waiting, so `time.wait(0)` lets all of them run before it continues.
 - **Parallelism across instances**: to use several cores, a host runs several `vm.Instance`s. Each has its own heap; nothing is shared between them.
 
+### Atomic Blocks
+A wait can hide inside any call, so a check and the update that depends on it can be split by other tasks when a function in between waits. `atomic { ... }` keeps every other task out until the block ends, even while it waits: `time.wait`, `io.readln` and the `fs` functions inside it wait without handing over, the way a synchronous call would.
+
+```go
+package main imports("io", "time")
+
+var balance := 100
+
+fn audit() { time.wait(10) } // stands in for writing a log entry
+
+fn withdraw(amount) {
+    atomic {
+        if balance >= amount {
+            audit() // waits, but no other withdrawal gets in
+            balance -= amount
+            return true
+        }
+    }
+    return false
+}
+
+fn main() {
+    results := await.all([1, 2, 3, 4, 5].map(fn(_) => go withdraw(30)))
+    io.println(results.filter(fn(ok) => ok).len(), "of 5 went through, leaving", balance) // 3 of 5, leaving 10
+}
+```
+
+- **Every other task waits**: tasks that are ready, and tasks started with `go` inside the block, run once it ends. Keep blocks short, since a long wait inside one holds up the whole instance.
+- **No awaiting tasks**: a task could never finish while the block keeps it out, so `await` written inside the block is a compile error, and awaiting a task in a function called from it raises an error. Await the task after the block.
+- **Any way out ends it**: `return`, `break`, `continue` and errors all end the block, and blocks nest.
+- **Stopping still works**: `Interrupt` and context deadlines stop a wait inside the block as anywhere else.
+
 ---
 
 ## 11. Go Host Embedding
@@ -934,7 +966,7 @@ The pieces, from most to least convenient:
 | need | use |
 | :-- | :-- |
 | expose a Go function | `vm.Func0`..`Func3` and the `E` variants for `(R, error)`; `vm.Reflect` for any other signature |
-| full control of arguments and errors | `pkg.Func(name, arity, func(c vm.Call) (vm.Value, error))`; mark it `Blocking` if it sleeps or waits on I/O, and watch `c.Context()` so it wakes when the script is stopped |
+| full control of arguments and errors | `pkg.Func(name, arity, func(c vm.Call) (vm.Value, error))`; mark it `Blocking` if it sleeps or waits on I/O, and watch `c.Context()` so it wakes when the script is stopped; inside `atomic` it runs without handing over, so it must not wait for the instance itself |
 | a group of functions scripts import by name | `vm.NewPackage("name")` passed in `evie.Options.Packages`; `pkg.Document(name, "f(x)", "what it does")` describes a member for editors, which `pkg.Describe(name)` reads back |
 | check a program without running it | `eng.Check(b)` or `evie.Check(b)` compile a bundle and its imports and report their compile errors, up to ten per package; nothing runs |
 | learn what every name refers to, for an editor | `evie.Options.OnName` receives a `vm.NameEvent` for each name the compiler declares or resolves: its kind and where it is declared, across files |

@@ -23,6 +23,19 @@ fn withdrawSlowly(amount) {
     return false
 }
 
+// withdrawAtomically waits in the same place, but inside atomic: no other
+// task runs until the block ends, so the check still holds at the update
+fn withdrawAtomically(amount) {
+    atomic {
+        if balance >= amount {
+            time.wait(10)
+            balance -= amount
+            return true
+        }
+    }
+    return false
+}
+
 // attempt starts five withdrawals of 30 at once, from a balance of 100
 fn attempt(withdrawal) {
     balance = 100
@@ -34,4 +47,5 @@ fn attempt(withdrawal) {
 fn main() {
     attempt(withdraw)       // 3 of 5, leaving 10
     attempt(withdrawSlowly) // 5 of 5, leaving -50
+    attempt(withdrawAtomically) // 3 of 5, leaving 10
 }

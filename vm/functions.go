@@ -452,7 +452,8 @@ func (fn *GoFunc) run(fbr *fiber, base int, pushed int) (Value, exception) {
 
 	var result Value
 	var err error
-	if fn.Blocking && fbr.running {
+	if fn.Blocking && fbr.running && fbr.atomic == 0 {
+		// inside atomic the native waits holding the runner, so no task gets in
 		result, err = fn.runBlocking(fbr, c)
 	} else {
 		result, err = fn.fn(c)

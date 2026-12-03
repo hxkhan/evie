@@ -36,7 +36,7 @@ type Completion struct {
 
 var keywords = []string{
 	"package", "imports", "as", "var", "const", "fn", "class", "super", "this", "echo", "return",
-	"if", "else", "switch", "case", "default", "is", "await", "go", "catch", "throw",
+	"if", "else", "switch", "case", "default", "is", "await", "go", "catch", "throw", "atomic",
 	"while", "break", "continue", "for", "in", "nil", "true", "false",
 }
 

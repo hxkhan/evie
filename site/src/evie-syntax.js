@@ -7,7 +7,7 @@ export const keywords = new Set([
   "var", "const", "fn", "class", "super", "this",
   "echo", "return",
   "if", "else", "switch", "case", "default",
-  "is", "await", "go", "catch", "throw",
+  "is", "await", "go", "catch", "throw", "atomic",
   "while", "break", "continue", "for", "in",
 ]);
 

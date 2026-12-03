@@ -18,6 +18,7 @@ type fiber struct {
 	seen    uint32         // the signal when this fiber last looked
 	depth   int            // how many evie calls are running on this fiber
 	limit   int            // the most evie calls that may run on this fiber at once
+	atomic  int            // how many atomic blocks are running on this fiber
 }
 
 const initialStackCap = 256
@@ -52,6 +53,7 @@ func (fbr *fiber) reset() {
 	fbr.active = nil
 	fbr.base = 0
 	fbr.depth = 0
+	fbr.atomic = 0
 	fbr.stack = fbr.stack[:0]
 }
 

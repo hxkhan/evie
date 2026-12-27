@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"math"
 	"reflect"
 	"sync"
 	"unsafe"
@@ -20,16 +21,18 @@ import (
 //
 // A wrapped value is shared, like a class instance: assigning it to another
 // variable does not copy it, and a field setter changes it for everyone who
-// holds it. Hooks that only read a value receive it as T; hooks that change it
-// receive *T, pointing at the value inside the box.
+// holds it. Hooks that only read a value receive it as T; methods and hooks
+// that may change it receive *T, pointing at the value inside the box.
+//
+// Each hook takes Go values of type T. The hooks named Raw take evie values
+// instead, for the cases the typed ones do not cover.
 type HostType[T any] struct {
 	t *hostType
 
-	// String renders a value; the default is <TypeName>
-	String func(v T) string
-	// Equals compares two values; the default compares them with == when
-	// their Go values allow it, and by identity otherwise
-	Equals func(a, b T) bool
+	str    func(v T) string
+	equals func(a, b T) bool
+	typed  [opCount]func(a, b T) (T, error)
+	raw    [opCount]func(a, b Value) (Value, error)
 }
 
 // Op is an arithmetic operator a host type can define
@@ -115,14 +118,14 @@ func NewHostType[T any](name string) *HostType[T] {
 	t.toAny = func(p unsafe.Pointer) any { return *ht.at(p) }
 	t.wrapAny = func(v any) Value { return ht.Wrap(v.(T)) }
 	t.str = func(p unsafe.Pointer) string {
-		if ht.String != nil {
-			return ht.String(*ht.at(p))
+		if ht.str != nil {
+			return ht.str(*ht.at(p))
 		}
 		return "<" + name + ">"
 	}
 	t.equals = func(a, b unsafe.Pointer) bool {
-		if ht.Equals != nil {
-			return ht.Equals(*ht.at(a), *ht.at(b))
+		if ht.equals != nil {
+			return ht.equals(*ht.at(a), *ht.at(b))
 		}
 		if a == b {
 			return true
@@ -150,31 +153,184 @@ func (ht *HostType[T]) Name() string {
 	return ht.t.typ.Name
 }
 
-// Method registers a method, replacing one of the same name; arity counts the
-// arguments after the receiver, which the native reads with HostArg[T](c, 0)
-func (ht *HostType[T]) Method(name string, arity int, fn NativeFn) *GoFunc {
-	ht.claim(name, true)
-	gf := newMethod(name, arity, fn)
-	ht.t.typ.Fields[fields.Get(name)] = BoxGoFunc(gf)
+// String sets how a value is rendered; the default is <TypeName>
+func (ht *HostType[T]) String(fn func(v T) string) {
+	ht.str = fn
+}
+
+// Equals sets how two values compare with == and !=; the default compares
+// them with Go's == when their values allow it, and by identity otherwise
+func (ht *HostType[T]) Equals(fn func(a, b T) bool) {
+	ht.equals = fn
+}
+
+// Method registers a method, replacing one of the same name. The function
+// receives the receiver as *T, pointing at the value scripts hold, so it can
+// change it. arity counts the arguments after the receiver; in the call they
+// start at 1, as in c.Number(1) or Arg[T](c, 1), and c.This() is the receiver
+// as a value, for a method that returns it.
+func (ht *HostType[T]) Method(name string, arity int, fn func(v *T, c Call) (Value, error)) *GoFunc {
+	return ht.method(newMethod(name, arity, ht.receive(name, fn)))
+}
+
+// VariadicMethod registers a method that takes at least min arguments after
+// the receiver; c.Len() counts the receiver too
+func (ht *HostType[T]) VariadicMethod(name string, min int, fn func(v *T, c Call) (Value, error)) *GoFunc {
+	return ht.method(newVariadicMethod(name, min, ht.receive(name, fn)))
+}
+
+func (ht *HostType[T]) method(gf *GoFunc) *GoFunc {
+	ht.claim(gf.Name, true)
+	ht.t.typ.Fields[fields.Get(gf.Name)] = BoxGoFunc(gf)
 	return gf
 }
 
-// Constructor makes the type callable from scripts, as in File("x")
-func (ht *HostType[T]) Constructor(arity int, fn NativeFn) *GoFunc {
-	ht.t.typ.Constructor = NewFunc(ht.t.typ.Name, arity, fn)
+// receive checks the receiver of a method, which a script can pass any value
+// as by calling the method through the type, as in Vec.dot(1, v)
+func (ht *HostType[T]) receive(name string, fn func(v *T, c Call) (Value, error)) NativeFn {
+	return func(c Call) (Value, error) {
+		this := c.Arg(0)
+		if hostOf(this) != ht.t {
+			return Value{}, Errorf(KindType, "%s: the receiver must be a %s, got %s", name, ht.t.typ.Name, this.TypeOf())
+		}
+		return fn(ht.at(this.pointer), c)
+	}
+}
+
+// Constructor makes the type callable from scripts, as in Vec(1, 2); the
+// arguments start at 0
+func (ht *HostType[T]) Constructor(arity int, fn func(c Call) (T, error)) *GoFunc {
+	ht.t.typ.Constructor = NewFunc(ht.t.typ.Name, arity, func(c Call) (Value, error) {
+		v, err := fn(c)
+		if err != nil {
+			return Value{}, err
+		}
+		return ht.Wrap(v), nil
+	})
 	return ht.t.typ.Constructor
 }
 
-// Field gives values a field scripts read as v.name and, when set is not nil,
-// assign as v.name = x; without a setter the field is read-only. It replaces a
-// field of the same name.
-func (ht *HostType[T]) Field(name string, get func(v T) Value, set func(v *T, x Value) error) {
+// RawField gives values a field scripts read as v.name and, when set is not
+// nil, assign as v.name = x; without a setter the field is read-only. It
+// replaces a field of the same name. Field is shorter for a field that is a
+// variable of the Go value; this one also covers a field that is computed.
+func (ht *HostType[T]) RawField(name string, get func(v T) Value, set func(v *T, x Value) error) {
 	ht.claim(name, false)
 	f := hostField{get: func(p unsafe.Pointer) Value { return get(*ht.at(p)) }}
 	if set != nil {
 		f.set = func(p unsafe.Pointer, x Value) error { return set(ht.at(p), x) }
 	}
 	ht.t.fields[fields.Get(name)] = f
+}
+
+// Field gives values of a host type a field that scripts read and assign, from
+// a function that returns where the field lives in the Go value:
+//
+//	vm.Field(Vec, "x", func(v *vec) *float64 { return &v.X })
+//
+// F is a number type (float64, int, int64), string, bool, Value or a
+// registered host type, and assigning a value of another type is an error.
+// Field panics for any other F; use RawField for those.
+func Field[T, F any](ht *HostType[T], name string, at func(v *T) *F) {
+	box, unbox := retOf[F](), valueOf[F](name)
+	var zero F
+	if _, err := box(zero); err != nil || unbox == nil {
+		panic(fmt.Sprintf("vm: Field: %s.%s cannot be a %v; use RawField", ht.t.typ.Name, name, reflect.TypeFor[F]()))
+	}
+	ht.claim(name, false)
+	get := func(p unsafe.Pointer) Value {
+		v, _ := box(*at(ht.at(p)))
+		return v
+	}
+	// the common types box without a second call
+	switch at := any(at).(type) {
+	case func(v *T) *float64:
+		get = func(p unsafe.Pointer) Value { return BoxNumber(*at(ht.at(p))) }
+	case func(v *T) *int:
+		get = func(p unsafe.Pointer) Value { return BoxNumber(float64(*at(ht.at(p)))) }
+	case func(v *T) *string:
+		get = func(p unsafe.Pointer) Value { return BoxString(*at(ht.at(p))) }
+	case func(v *T) *bool:
+		get = func(p unsafe.Pointer) Value { return BoxBool(*at(ht.at(p))) }
+	}
+	ht.t.fields[fields.Get(name)] = hostField{
+		get: get,
+		set: func(p unsafe.Pointer, x Value) error {
+			f, err := unbox(x)
+			if err != nil {
+				return err
+			}
+			*at(ht.at(p)) = f
+			return nil
+		},
+	}
+}
+
+// valueOf picks the conversion from a value assigned to the field name into
+// F, or nil when F is not a type a field can have
+func valueOf[F any](name string) func(x Value) (F, error) {
+	wrong := func(x Value, want string) error {
+		return Errorf(KindType, "%s must be %s, got %s", name, want, x.TypeOf())
+	}
+	integer := func(x Value, lo, hi float64) (float64, error) {
+		f, ok := x.AsFloat64()
+		if !ok || f != math.Trunc(f) || f < lo || f >= hi {
+			return 0, wrong(x, "an integer")
+		}
+		return f, nil
+	}
+	var zero F
+	switch any(zero).(type) {
+	case Value:
+		return func(x Value) (F, error) { return same[F](x), nil }
+	case float64:
+		return func(x Value) (F, error) {
+			f, ok := x.AsFloat64()
+			if !ok {
+				return zero, wrong(x, "a number")
+			}
+			return same[F](f), nil
+		}
+	case int:
+		return func(x Value) (F, error) {
+			f, err := integer(x, math.MinInt, -float64(math.MinInt))
+			return same[F](int(f)), err
+		}
+	case int64:
+		return func(x Value) (F, error) {
+			f, err := integer(x, math.MinInt64, -float64(math.MinInt64))
+			return same[F](int64(f)), err
+		}
+	case string:
+		return func(x Value) (F, error) {
+			s, ok := x.AsString()
+			if !ok {
+				return zero, wrong(x, "a string")
+			}
+			return same[F](s), nil
+		}
+	case bool:
+		return func(x Value) (F, error) {
+			b, ok := x.AsBool()
+			if !ok {
+				return zero, wrong(x, "a bool")
+			}
+			return same[F](b), nil
+		}
+	}
+	goType := reflect.TypeFor[F]()
+	hostTypesMu.RLock()
+	_, registered := hostTypes[goType]
+	hostTypesMu.RUnlock()
+	if !registered {
+		return nil
+	}
+	return func(x Value) (F, error) {
+		if t := hostOf(x); t == nil || t.goType != goType {
+			return zero, wrong(x, hostTypeName[F]())
+		}
+		return (*hostBox[F])(x.pointer).val, nil
+	}
 }
 
 // claim panics when name is already the other kind of member, since a script
@@ -189,19 +345,56 @@ func (ht *HostType[T]) claim(name string, method bool) {
 	}
 }
 
-// Binary defines an arithmetic operator. The function receives both operands
-// in the order they are written, so it handles v * 2 and 2 * v alike, and at
-// least one of them is a T. For operands it does not handle it returns
-// errors.ErrUnsupported: the other operand's type is then asked, and if
-// neither handles them the script gets the usual error, as in "cannot apply
-// '+' to a Vec and a string".
-func (ht *HostType[T]) Binary(op Op, fn func(a, b Value) (Value, error)) {
-	ht.t.binary[op] = fn
+// Binary defines an arithmetic operator between two values of the type, as in
+// v + w. For other operands, such as v * 2, use RawBinary; a type can have
+// both for one operator, and this one is tried first.
+func (ht *HostType[T]) Binary(op Op, fn func(a, b T) (T, error)) {
+	ht.typed[op] = fn
+	ht.setBinary(op)
+}
+
+// RawBinary defines an arithmetic operator for any operands. The function
+// receives both in the order they are written, so it handles v * 2 and 2 * v
+// alike, and at least one of them is a T. For operands it does not handle it
+// returns errors.ErrUnsupported: the other operand's type is then asked, and
+// if neither handles them the script gets the usual error, as in "cannot
+// apply '+' to a Vec and a string".
+func (ht *HostType[T]) RawBinary(op Op, fn func(a, b Value) (Value, error)) {
+	ht.raw[op] = fn
+	ht.setBinary(op)
+}
+
+// setBinary joins the typed and the raw hook of op into the one the runtime calls
+func (ht *HostType[T]) setBinary(op Op) {
+	typed, raw := ht.typed[op], ht.raw[op]
+	if typed == nil {
+		ht.t.binary[op] = raw
+		return
+	}
+	ht.t.binary[op] = func(a, b Value) (Value, error) {
+		if hostOf(a) == ht.t && hostOf(b) == ht.t {
+			v, err := typed(*ht.at(a.pointer), *ht.at(b.pointer))
+			if err != nil {
+				return Value{}, err
+			}
+			return ht.Wrap(v), nil
+		}
+		if raw != nil {
+			return raw(a, b)
+		}
+		return Value{}, errors.ErrUnsupported
+	}
 }
 
 // Neg defines unary minus, as in -v
-func (ht *HostType[T]) Neg(fn func(v T) (Value, error)) {
-	ht.t.neg = func(p unsafe.Pointer) (Value, error) { return fn(*ht.at(p)) }
+func (ht *HostType[T]) Neg(fn func(v T) (T, error)) {
+	ht.t.neg = func(p unsafe.Pointer) (Value, error) {
+		v, err := fn(*ht.at(p))
+		if err != nil {
+			return Value{}, err
+		}
+		return ht.Wrap(v), nil
+	}
 }
 
 // Compare orders two values, returning a negative number when a comes first,
@@ -273,8 +466,18 @@ func (x Value) hostType() *hostType {
 	return (*hostHeader)(x.pointer).typ
 }
 
-// HostArg returns argument i as a Go value of type T
-func HostArg[T any](c Call, i int) (T, error) {
+// Arg returns argument i as a Go value of type T: a registered host type, or
+// any type the typed wrappers take, such as float64, int, string and bool
+func Arg[T any](c Call, i int) (T, error) {
+	// a host value first, without choosing a conversion
+	if arg := c.Arg(i); arg.scalar == kindHost && !isKnown(arg.pointer) && arg.hostType().goType == reflect.TypeFor[T]() {
+		return (*hostBox[T])(arg.pointer).val, nil
+	}
+	return argOf[T]()(c, i)
+}
+
+// hostArg returns argument i as a value of the registered host type T
+func hostArg[T any](c Call, i int) (T, error) {
 	arg := c.Arg(i)
 	if arg.scalar == kindHost && !isKnown(arg.pointer) && arg.hostType().goType == reflect.TypeFor[T]() {
 		return (*hostBox[T])(arg.pointer).val, nil

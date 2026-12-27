@@ -687,26 +687,18 @@ type counter struct{ n int }
 
 func TestHostTypes(t *testing.T) {
 	Counter := vm.NewHostType[*counter]("Counter")
-	Counter.Constructor(1, func(c vm.Call) (vm.Value, error) {
+	Counter.Constructor(1, func(c vm.Call) (*counter, error) {
 		start, err := c.Int(0)
-		if err != nil {
-			return vm.Value{}, err
-		}
-		return Counter.Wrap(&counter{n: start}), nil
+		return &counter{n: start}, err
 	})
-	Counter.Method("inc", 0, func(c vm.Call) (vm.Value, error) {
-		self, err := vm.HostArg[*counter](c, 0)
-		if err != nil {
-			return vm.Value{}, err
-		}
-		self.n++
+	Counter.Method("inc", 0, func(self **counter, c vm.Call) (vm.Value, error) {
+		(*self).n++
 		return c.This(), nil
 	})
-	Counter.Method("get", 0, func(c vm.Call) (vm.Value, error) {
-		self, _ := vm.HostArg[*counter](c, 0)
-		return vm.BoxNumber(float64(self.n)), nil
+	Counter.Method("get", 0, func(self **counter, c vm.Call) (vm.Value, error) {
+		return vm.BoxNumber(float64((*self).n)), nil
 	})
-	Counter.String = func(v *counter) string { return "Counter(" + vm.BoxNumber(float64(v.n)).String() + ")" }
+	Counter.String(func(v *counter) string { return "Counter(" + vm.BoxNumber(float64(v.n)).String() + ")" })
 
 	env := evie.New()
 	env.SetStatic("Counter", Counter.Box())

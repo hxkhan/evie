@@ -25,33 +25,35 @@ var (
 )
 
 func init() {
-	Vec.Constructor(2, func(c vm.Call) (vm.Value, error) {
+	Vec.Constructor(2, func(c vm.Call) (vec, error) {
 		x, err := c.Number(0)
 		if err != nil {
-			return vm.Value{}, err
+			return vec{}, err
 		}
 		y, err := c.Number(1)
-		if err != nil {
-			return vm.Value{}, err
-		}
-		return Vec.Wrap(vec{x, y}), nil
+		return vec{x, y}, err
 	})
-	Vec.String = func(v vec) string { return fmt.Sprintf("Vec(%g, %g)", v.X, v.Y) }
+	Vec.String(func(v vec) string { return fmt.Sprintf("Vec(%g, %g)", v.X, v.Y) })
 
-	both := func(f func(a, b vec) vec) func(a, b vm.Value) (vm.Value, error) {
-		return func(a, b vm.Value) (vm.Value, error) {
-			x, ok1 := Vec.Unwrap(a)
-			y, ok2 := Vec.Unwrap(b)
-			if !ok1 || !ok2 {
-				return vm.Value{}, errors.ErrUnsupported
-			}
-			return Vec.Wrap(f(x, y)), nil
+	Vec.Binary(vm.OpAdd, func(a, b vec) (vec, error) { return vec{a.X + b.X, a.Y + b.Y}, nil })
+	Vec.Binary(vm.OpSub, func(a, b vec) (vec, error) { return vec{a.X - b.X, a.Y - b.Y}, nil })
+	// a vec divided by a vec, and by a number: both hooks on one operator
+	Vec.Binary(vm.OpDiv, func(a, b vec) (vec, error) {
+		if b.X == 0 || b.Y == 0 {
+			return vec{}, vm.Errorf(vm.KindRange, "division by a Vec with a zero")
 		}
-	}
-	Vec.Binary(vm.OpAdd, both(func(a, b vec) vec { return vec{a.X + b.X, a.Y + b.Y} }))
-	Vec.Binary(vm.OpSub, both(func(a, b vec) vec { return vec{a.X - b.X, a.Y - b.Y} }))
+		return vec{a.X / b.X, a.Y / b.Y}, nil
+	})
+	Vec.RawBinary(vm.OpDiv, func(a, b vm.Value) (vm.Value, error) {
+		v, ok := Vec.Unwrap(a)
+		f, isNum := b.AsFloat64()
+		if !ok || !isNum {
+			return vm.Value{}, errors.ErrUnsupported
+		}
+		return Vec.Wrap(vec{v.X / f, v.Y / f}), nil
+	})
 	// a vec times a number or a ratio, on either side
-	Vec.Binary(vm.OpMul, func(a, b vm.Value) (vm.Value, error) {
+	Vec.RawBinary(vm.OpMul, func(a, b vm.Value) (vm.Value, error) {
 		v, ok := Vec.Unwrap(a)
 		k := b
 		if !ok {
@@ -67,29 +69,31 @@ func init() {
 		}
 		return Vec.Wrap(vec{v.X * f, v.Y * f}), nil
 	})
-	Vec.Neg(func(v vec) (vm.Value, error) { return Vec.Wrap(vec{-v.X, -v.Y}), nil })
+	Vec.Neg(func(v vec) (vec, error) { return vec{-v.X, -v.Y}, nil })
 	Vec.Compare(func(a, b vec) int { return cmp.Compare(a.X*a.X+a.Y*a.Y, b.X*b.X+b.Y*b.Y) })
 
-	Vec.Field("x", func(v vec) vm.Value { return vm.BoxNumber(v.X) }, func(v *vec, x vm.Value) error {
-		f, ok := x.AsFloat64()
-		if !ok {
-			return vm.Errorf(vm.KindType, "x must be a number")
-		}
-		v.X = f
-		return nil
+	vm.Field(Vec, "x", func(v *vec) *float64 { return &v.X })
+	vm.Field(Vec, "y", func(v *vec) *float64 { return &v.Y })
+	Vec.RawField("sum", func(v vec) vm.Value { return vm.BoxNumber(v.X + v.Y) }, nil)
+	Vec.Method("dot", 1, func(a *vec, c vm.Call) (vm.Value, error) {
+		b, err := vm.Arg[vec](c, 1)
+		return vm.BoxNumber(a.X*b.X + a.Y*b.Y), err
 	})
-	Vec.Field("y", func(v vec) vm.Value { return vm.BoxNumber(v.Y) }, func(v *vec, x vm.Value) error {
-		v.Y, _ = x.AsFloat64()
-		return nil
+	// a method changes the value scripts hold, and returns it for chaining
+	Vec.Method("scale", 1, func(v *vec, c vm.Call) (vm.Value, error) {
+		k, err := vm.Arg[float64](c, 1)
+		v.X, v.Y = v.X*k, v.Y*k
+		return c.This(), err
 	})
-	Vec.Field("sum", func(v vec) vm.Value { return vm.BoxNumber(v.X + v.Y) }, nil)
-	Vec.Method("dot", 1, func(c vm.Call) (vm.Value, error) {
-		a, _ := vm.HostArg[vec](c, 0)
-		b, err := vm.HostArg[vec](c, 1)
-		if err != nil {
-			return vm.Value{}, err
+	Vec.VariadicMethod("add", 0, func(v *vec, c vm.Call) (vm.Value, error) {
+		for i := 1; i < c.Len(); i++ {
+			n, err := c.Number(i)
+			if err != nil {
+				return vm.Value{}, err
+			}
+			v.X, v.Y = v.X+n, v.Y+n
 		}
-		return vm.BoxNumber(a.X*b.X + a.Y*b.Y), nil
+		return c.This(), nil
 	})
 
 	component := func(key vm.Value) (int, error) {
@@ -120,19 +124,33 @@ func init() {
 		}
 	})
 
-	Ratio.Constructor(1, func(c vm.Call) (vm.Value, error) {
+	Ratio.Constructor(1, func(c vm.Call) (ratio, error) {
 		f, err := c.Number(0)
-		return Ratio.Wrap(ratio{f}), err
+		return ratio{f}, err
 	})
-	Ratio.Binary(vm.OpMul, func(a, b vm.Value) (vm.Value, error) {
-		x, ok1 := Ratio.Unwrap(a)
-		y, ok2 := Ratio.Unwrap(b)
-		if !ok1 || !ok2 {
-			return vm.Value{}, errors.ErrUnsupported
-		}
-		return Ratio.Wrap(ratio{x.f * y.f}), nil
-	})
+	Ratio.Binary(vm.OpMul, func(a, b ratio) (ratio, error) { return ratio{a.f * b.f}, nil })
+
+	// fields of every type Field takes
+	vm.Field(Tag, "name", func(v *tag) *string { return &v.Name })
+	vm.Field(Tag, "count", func(v *tag) *int { return &v.Count })
+	vm.Field(Tag, "big", func(v *tag) *int64 { return &v.Big })
+	vm.Field(Tag, "on", func(v *tag) *bool { return &v.On })
+	vm.Field(Tag, "at", func(v *tag) *vec { return &v.At })
+	vm.Field(Tag, "any", func(v *tag) *vm.Value { return &v.Any })
+	Tag.Constructor(0, func(c vm.Call) (tag, error) { return tag{}, nil })
 }
+
+// tag has a field of every type Field takes
+type tag struct {
+	Name  string
+	Count int
+	Big   int64
+	On    bool
+	At    vec
+	Any   vm.Value
+}
+
+var Tag = vm.NewHostType[tag]("Tag")
 
 // hostEngine runs src with Vec and Ratio bound and returns what main returns
 func hostEngine(t *testing.T, src string) string {
@@ -140,6 +158,7 @@ func hostEngine(t *testing.T, src string) string {
 	eng := evie.New()
 	eng.SetStatic("Vec", Vec.Box())
 	eng.SetStatic("Ratio", Ratio.Box())
+	eng.SetStatic("Tag", Tag.Box())
 	if _, err := eng.Eval(src); err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +289,7 @@ func TestHostErrors(t *testing.T) {
 	}
 }
 
-// the Go side: Wrap copies the value in, Unwrap and HostArg read it back,
+// the Go side: Wrap copies the value in, Unwrap reads it back,
 // BoxAny and ToGo find the type, and a name is either a method or a field
 func TestHostGoSide(t *testing.T) {
 	orig := vec{1, 2}
@@ -304,12 +323,74 @@ func TestHostGoSide(t *testing.T) {
 	Twice.Method("a", 0, nil)
 }
 
+// methods get the value scripts hold, so they can change it; a method called
+// through its type checks the receiver it is given
+func TestHostMethods(t *testing.T) {
+	got := hostEngine(t, `package main
+	fn main() {
+		v := Vec(1, 2)
+		w := v.scale(3)
+		dot := Vec.dot
+		return [string(v), w == v, string(Vec(1, 1).scale(2).add(1, 2).add()), dot(v, Vec(1, 1)),
+			string(Vec(8, 6) / Vec(2, 3)), string(Vec(8, 6) / 2),
+			catch(dot(1, v)).message, catch(v.dot(2)).message, catch(v.scale("s")).message,
+			catch(v.add(1, "s")).message, catch(v / Vec(0, 1)).message, catch(v / "s").message, catch(Vec("s", 1)).message]
+	}`)
+	want := `["Vec(3, 6)", true, "Vec(5, 5)", 9, "Vec(4, 2)", "Vec(4, 3)", ` +
+		`"dot: the receiver must be a Vec, got number", "dot: argument 1 must be a Vec, got number", ` +
+		`"scale: argument 1 must be a number, got string", "add: argument 2 must be a number, got string", ` +
+		`"division by a Vec with a zero", "cannot apply '/' to a Vec and a string", "Vec: argument 1 must be a number, got string"]`
+	if got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+// Field reads and assigns a variable of the Go value, and checks what is assigned
+func TestHostTypedFields(t *testing.T) {
+	got := hostEngine(t, `package main
+	fn set(t, name, x) {
+		if name == "name" { t.name = x }
+		if name == "count" { t.count = x }
+		if name == "big" { t.big = x }
+		if name == "on" { t.on = x }
+		if name == "at" { t.at = x }
+	}
+	fn main() {
+		t := Tag()
+		t.name = "a"
+		t.name += "b"
+		t.count = 2
+		t.count += 1
+		t.big = 9007199254740991
+		t.on = true
+		t.at = Vec(1, 2)
+		t.any = [1]
+		return [t.name, t.count, t.big, t.on, string(t.at), t.any,
+			catch(set(t, "name", 1)).message, catch(set(t, "count", 1.5)).message, catch(set(t, "count", "s")).message,
+			catch(set(t, "big", 99999999999999999999)).message, catch(set(t, "on", 1)).message, catch(set(t, "at", t)).message,
+			catch(set(t, "count", "s")).kind]
+	}`)
+	want := `["ab", 3, 9007199254740991, true, "Vec(1, 2)", [1], ` +
+		`"name must be a string, got number", "count must be an integer, got number", "count must be an integer, got string", ` +
+		`"big must be an integer, got number", "on must be a bool, got number", "at must be a Vec, got Tag", "type"]`
+	if got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+
+	defer func() {
+		if recover() == nil {
+			t.Fatal("a field of a type scripts cannot hold should panic")
+		}
+	}()
+	vm.Field(Tag, "ch", func(v *tag) *chan int { return new(chan int) })
+}
+
 type twice struct{}
 
 // Twice has a field 'a', registered once so that the test can run repeatedly
 var Twice = func() *vm.HostType[twice] {
 	t := vm.NewHostType[twice]("Twice")
-	t.Field("a", func(twice) vm.Value { return vm.Value{} }, nil)
+	t.RawField("a", func(twice) vm.Value { return vm.Value{} }, nil)
 	return t
 }()
 

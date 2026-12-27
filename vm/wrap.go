@@ -50,7 +50,7 @@ func argOf[T any]() argConv[T] {
 		}
 	}
 	// anything else must be a registered host type
-	return func(c Call, i int) (T, error) { return HostArg[T](c, i) }
+	return func(c Call, i int) (T, error) { return hostArg[T](c, i) }
 }
 
 type retConv[T any] func(T) (Value, error)

@@ -1006,46 +1006,78 @@ type vec struct{ X, Y float64 }
 var Vec = vm.NewHostType[vec]("Vec")
 
 func init() {
-    Vec.Constructor(2, func(c vm.Call) (vm.Value, error) { ... return Vec.Wrap(vec{x, y}), nil })
-    Vec.String = func(v vec) string { return fmt.Sprintf("Vec(%g, %g)", v.X, v.Y) }
-
-    // operators get both operands in the order written, so one hook covers v * 2 and 2 * v
-    Vec.Binary(vm.OpAdd, func(a, b vm.Value) (vm.Value, error) {
-        x, ok1 := Vec.Unwrap(a)
-        y, ok2 := Vec.Unwrap(b)
-        if !ok1 || !ok2 {
-            return vm.Value{}, errors.ErrUnsupported // let the other operand's type try, then a normal error
+    Vec.Constructor(2, func(c vm.Call) (vec, error) {
+        x, err := c.Number(0)
+        if err != nil {
+            return vec{}, err
         }
-        return Vec.Wrap(vec{x.X + y.X, x.Y + y.Y}), nil
+        y, err := c.Number(1)
+        return vec{x, y}, err
     })
-    Vec.Neg(func(v vec) (vm.Value, error) { return Vec.Wrap(vec{-v.X, -v.Y}), nil })
+    Vec.String(func(v vec) string { return fmt.Sprintf("Vec(%g, %g)", v.X, v.Y) })
+
+    // a field is where it lives in the Go value; assigning a non-number is an error
+    vm.Field(Vec, "x", func(v *vec) *float64 { return &v.X })
+    vm.Field(Vec, "y", func(v *vec) *float64 { return &v.Y })
+
+    // a method gets the value scripts hold as *vec, so it can change it;
+    // its arguments start at 1, and c.This() is the receiver as a value
+    Vec.Method("scale", 1, func(v *vec, c vm.Call) (vm.Value, error) {
+        k, err := c.Number(1)
+        v.X, v.Y = v.X*k, v.Y*k
+        return c.This(), err
+    })
+    Vec.Method("dot", 1, func(a *vec, c vm.Call) (vm.Value, error) {
+        b, err := vm.Arg[vec](c, 1) // an argument of a host type
+        return vm.BoxNumber(a.X*b.X + a.Y*b.Y), err
+    })
+
+    Vec.Binary(vm.OpAdd, func(a, b vec) (vec, error) { return vec{a.X + b.X, a.Y + b.Y}, nil })
+    Vec.Neg(func(v vec) (vec, error) { return vec{-v.X, -v.Y}, nil })
     Vec.Compare(func(a, b vec) int { return cmp.Compare(a.X, b.X) }) // < <= > >= and sort()
 
-    Vec.Field("x", func(v vec) vm.Value { return vm.BoxNumber(v.X) }, setX) // a nil setter makes it read-only
-    Vec.Index(get, set)                                                       // v[i] and v[i] = x
-    Vec.Iterate(func(v vec) iter.Seq2[vm.Value, vm.Value] { ... })            // for i, x in v
-    Vec.Method("dot", 1, dot)
+    Vec.Index(get, set)                                            // v[i] and v[i] = x
+    Vec.Iterate(func(v vec) iter.Seq2[vm.Value, vm.Value] { ... }) // for i, x in v
 }
 ```
 
 ```js
 v := Vec(1, 2) + Vec(3, 4)   // Vec(4, 6)
 v.x += 1                     // fields, and compound assignment through them
+v.scale(2)                   // a method changes the value everyone holds
 for i, x in v { ... }        // the pairs Iterate yields; `for x in v` binds the second
 [Vec(3, 0), Vec(1, 0)].sort() // ordered by Compare
 ```
 
 | hook | gives scripts |
 | :-- | :-- |
-| `Binary(op, fn)` with `vm.OpAdd`, `OpSub`, `OpMul`, `OpDiv`, `OpMod` | `+ - * / %` and their compound forms such as `+=` |
+| `Method(name, arity, fn)`, `VariadicMethod(name, min, fn)` | `v.name(...)`; the function gets the receiver as `*T` |
+| `Constructor(arity, fn)` | `Vec(1, 2)`; the function returns a `T` |
+| `vm.Field(Vec, name, at)` | `v.name` and `v.name = x` for a variable of the Go value that is a `float64`, `int`, `int64`, `string`, `bool`, `vm.Value` or another host type |
+| `RawField(name, get, set)` | a field that is computed, or of any other type; a nil setter makes it read-only |
+| `Binary(op, fn)` with `vm.OpAdd`, `OpSub`, `OpMul`, `OpDiv`, `OpMod` | `+ - * / %` between two values of the type, and their compound forms such as `+=` |
+| `RawBinary(op, fn)` | the same operators for other operands, such as `v * 2` and `2 * v` |
 | `Neg(fn)` | unary `-v` |
 | `Compare(fn)` | `< <= > >=`, and `sort()` without a function |
-| `Equals` field | `==` and `!=`; by default values compare with Go's `==` when their type allows it, otherwise by identity |
-| `Field(name, get, set)` | `v.name` and, with a setter, `v.name = x` |
+| `String(fn)` | how a value prints; `<Vec>` by default |
+| `Equals(fn)` | `==` and `!=`; by default values compare with Go's `==` when their type allows it, otherwise by identity |
 | `Index(get, set)` | `v[key]` and, with a setter, `v[key] = x` |
 | `Iterate(fn)` | `for k, x in v`, with a Go `iter.Seq2` |
 
-A wrapped value is shared like a class instance, so a setter changes it for everyone who holds it. Hooks that only read get the value as `T`; setters get `*T`, which points into the box, so a struct type can have settable fields without being a pointer. An error a hook returns is raised at the expression that used it. The hooks run only after numbers and strings have been tried, so they cost nothing to code that does not use them.
+`RawBinary` gets both operands as values, in the order they are written, and returns `errors.ErrUnsupported` for operands it does not handle: the other operand's type is asked next, and if neither takes them the script gets the usual error, as in "cannot apply '+' to a Vec and a string". A type can have both `Binary` and `RawBinary` for one operator; `Binary` is tried first.
+
+```go
+Vec.RawBinary(vm.OpMul, func(a, b vm.Value) (vm.Value, error) {
+    v, ok := Vec.Unwrap(a)
+    k, isNum := b.AsFloat64()
+    if !ok || !isNum {
+        return vm.Value{}, errors.ErrUnsupported
+    }
+    return Vec.Wrap(vec{v.X * k, v.Y * k}), nil
+})
+```
+
+A wrapped value is shared like a class instance, so a method or a setter changes it for everyone who holds it. Hooks that only read get the value as `T`; methods and setters get `*T`, which points into the box, so a struct type can have methods that change it and settable fields without being a pointer. An error a hook returns is raised at the expression that used it. The hooks run only after numbers and strings have been tried, so they cost nothing to code that does not use them.
 
 ---
 

@@ -71,7 +71,28 @@ jobs:
             rm -rf "$stage"
           done
 
-          (cd dist && sha256sum evie_* > checksums.txt)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: extensions/vscode/package-lock.json
+
+      # The language server, for editors that start it themselves (the Zed
+      # extension downloads it from the release): the server, Evie's analysis
+      # as WebAssembly, and Go's loader for it. `node server.js --stdio` runs it.
+      - name: Build the language server
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME}"
+          (cd extensions/vscode && npm ci && npm run build && npm test)
+          tar -czf "dist/evie-language-server_${version}.tar.gz" \
+            -C extensions/vscode/out server.js evie-lsp.wasm wasm_exec.js
+
+      - name: Checksums
+        shell: bash
+        run: |
+          (cd dist && sha256sum evie_* evie-language-server_* > checksums.txt)
           cat dist/checksums.txt
 
       - name: Publish GitHub Release
@@ -79,6 +100,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "${GITHUB_REF_NAME}" \
-            dist/evie_* dist/checksums.txt \
+            dist/evie_* dist/evie-language-server_* dist/checksums.txt \
             --title "Evie ${GITHUB_REF_NAME}" \
             --generate-notes

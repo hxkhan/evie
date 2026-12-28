@@ -15,13 +15,16 @@ func (vm *Instance) spawn(parent *fiber, fn *userFn, params []Value) *Task {
 	task := newTaskInstance()
 	stop := vm.rt.newTaskStopper(parent.stop)
 	task.stop = stop
+	id := vm.traceStart(parent, fn.name)
 	vm.rt.wg.Add(1)
 	vm.rt.runner.schedule(func() { // tasks run in the order they were started
 		defer vm.rt.wg.Done()
 		fbr := vm.takeFiber(stop)
+		fbr.task = id
 		fbr.running = true
+		fbr.trace(TaskRunning)
 		result, exc := fbr.runTask(fn, params)
-		fbr.unlock()
+		fbr.finishTask()
 		vm.releaseFiber(fbr)
 		task.finish(result, exc)
 	})
@@ -45,13 +48,16 @@ func (vm *Instance) spawnNative(parent *fiber, fn *GoFunc, params []Value) *Task
 	task := newTaskInstance()
 	stop := vm.rt.newTaskStopper(parent.stop)
 	task.stop = stop
+	id := vm.traceStart(parent, fn.Name)
 	vm.rt.wg.Add(1)
 	vm.rt.runner.schedule(func() { // tasks run in the order they were started
 		defer vm.rt.wg.Done()
 		fbr := vm.takeFiber(stop)
+		fbr.task = id
 		fbr.running = true
+		fbr.trace(TaskRunning)
 		result, exc := fn.callGuarded(fbr, params...)
-		fbr.unlock()
+		fbr.finishTask()
 		vm.releaseFiber(fbr)
 		task.finish(result, exc)
 	})

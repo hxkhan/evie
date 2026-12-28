@@ -19,6 +19,7 @@ type fiber struct {
 	depth   int            // how many evie calls are running on this fiber
 	limit   int            // the most evie calls that may run on this fiber at once
 	atomic  int            // how many atomic blocks are running on this fiber
+	task    int            // the task this fiber runs, for Options.OnTask; 0 for the host's own
 }
 
 const initialStackCap = 256
@@ -35,12 +36,14 @@ func (fbr *fiber) lock() bool {
 	}
 	fbr.vm.rt.acquire()
 	fbr.running = true
+	fbr.trace(TaskRunning)
 	return true
 }
 
 // unlock gives the instance runner back
 func (fbr *fiber) unlock() {
 	fbr.running = false
+	fbr.trace(TaskWaiting)
 	fbr.vm.rt.release()
 }
 
@@ -54,6 +57,7 @@ func (fbr *fiber) reset() {
 	fbr.base = 0
 	fbr.depth = 0
 	fbr.atomic = 0
+	fbr.task = 0
 	fbr.stack = fbr.stack[:0]
 }
 

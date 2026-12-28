@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"github.com/hxkhan/evie/ast"
 	"github.com/hxkhan/evie/diag"
@@ -72,6 +73,8 @@ type runtime struct {
 	registry     sync.RWMutex        // guards packages, byName, packageOrder and the prelude's symbols, which hosts read while code loads
 	stdout       io.Writer           // where echo writes
 	maxDepth     int                 // the most evie calls a fiber may run at once
+	onTask       func(TaskEvent)     // told what happens to tasks; nil when nobody listens
+	taskSeq      atomic.Int64        // numbers the tasks, for onTask
 	stops                            // when running code has to stop
 }
 
@@ -108,6 +111,14 @@ type Options struct {
 	// with where it is declared, for tools such as editors. It is called while
 	// code compiles, under the instance's runner.
 	OnName func(NameEvent)
+
+	// OnTask, when set, receives each step in the life of the instance's
+	// tasks: started by go, running, waiting, finished. It is for tools that
+	// show what ran when. It is called on the goroutine of the task concerned
+	// while that task has the instance to itself, so events arrive one at a
+	// time and in order; it must return quickly and must not call into the
+	// instance.
+	OnTask func(TaskEvent)
 }
 
 // New makes an Instance configured by opts
@@ -138,6 +149,7 @@ func New(opts Options) (vm *Instance) {
 			byName:   make(map[string]*Package),
 			stdout:   opts.Stdout,
 			maxDepth: opts.MaxCallDepth,
+			onTask:   opts.OnTask,
 		},
 	}
 	if vm.rt.maxDepth <= 0 {

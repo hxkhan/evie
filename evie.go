@@ -70,6 +70,10 @@ type Options struct {
 	// Use it with Check to learn about a program without running it.
 	OnName func(vm.NameEvent)
 
+	// OnTask, when set, receives each step in the life of the engine's tasks,
+	// for tools that show what ran when; see vm.Options.OnTask.
+	OnTask func(vm.TaskEvent)
+
 	Debug Debug // switches for working on Evie itself
 }
 
@@ -134,6 +138,7 @@ func New(opts ...Options) *Engine {
 		DebugInfo:       opt.Debug.DebugInfo,
 		DisableInlining: opt.Debug.NoFastPaths || testWithoutFastPaths,
 		OnName:          opt.OnName,
+		OnTask:          opt.OnTask,
 	})
 	return e
 }

@@ -4,6 +4,10 @@
 //	<div class="live" data-name="hello.ev" data-autorun>
 //	  <script type="text/plain" class="live__source">…code…</script>
 //	</div>
+//
+// The source may be a <pre> of highlighted code instead, which shows until the
+// editor takes its place. Without data-autorun the output stays away, and
+// Evie unloaded, until the reader runs or touches the example.
 import { defaultKeymap, history as editHistory, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, indentUnit } from "@codemirror/language";
 import { EditorState, Prec } from "@codemirror/state";
@@ -55,9 +59,10 @@ export function mountLive(root: HTMLElement): Live {
   const outputTitle = el("div", "live__output-title", "Output");
   const output = el("div", "live__output output");
   output.setAttribute("aria-live", "polite");
-  output.append(el("span", "meta", "Loading Evie…"));
+  const autorun = root.dataset.autorun !== undefined;
   const outputPane = el("div", "live__output-pane");
   outputPane.append(outputTitle, output);
+  outputPane.hidden = !autorun;
   const codePane = el("div", "live__code-pane");
   codePane.append(bar, editorHost);
   root.append(codePane, outputPane);
@@ -100,6 +105,7 @@ export function mountLive(root: HTMLElement): Live {
 
   function start() {
     if (running) stop(); // reports to the old run before this one clears the output
+    outputPane.hidden = false;
     output.replaceChildren();
     outNode = null;
     written = 0;
@@ -144,7 +150,10 @@ export function mountLive(root: HTMLElement): Live {
     start();
   });
 
-  warm();
-  if (root.dataset.autorun !== undefined) start();
+  if (autorun) start();
+  else {
+    root.addEventListener("pointerenter", warm, { once: true });
+    root.addEventListener("focusin", warm, { once: true });
+  }
   return live;
 }

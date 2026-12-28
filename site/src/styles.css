@@ -352,6 +352,10 @@ kbd { padding: 1px 5px; border: 1px solid var(--line-strong); border-bottom-widt
 .live .live__output .error { margin-top: 0; padding: 0; background: transparent; color: var(--term-error); border: 0; border-radius: 0; }
 .live .live__output .out + .error { margin-top: 8px; }
 .live .live__output .meta { margin-top: 0; color: var(--term-muted); }
+.live--doc { margin: 20px 0; box-shadow: none; }
+.live--doc > .live__source { margin: 0; border-radius: 0; background: transparent; }
+.live--doc .live__output { min-height: 0; }
+.live__output-pane[hidden] { display: none; }
 @media (min-width: 900px) {
   .live--split { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
   .live--split .live__output-pane { border-top: 0; border-left: 1px solid var(--line); }

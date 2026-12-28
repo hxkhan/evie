@@ -3,45 +3,11 @@
 //
 //	node scripts/test-wasm.mjs
 import { readFile } from "node:fs/promises";
-import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
+import { run } from "./wasm.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const goroot = execFileSync("go", ["env", "GOROOT"]).toString().trim();
-await import(pathToFileURL(join(goroot, "lib", "wasm", "wasm_exec.js")).href);
-
-let listener = null;
-globalThis.postMessage = (msg) => listener?.(msg);
-
-const go = new globalThis.Go();
-const bytes = await readFile(join(here, "..", "public", "evie.wasm"));
-const { instance } = await WebAssembly.instantiate(bytes, go.importObject);
-const ready = new Promise((resolve) => (listener = (m) => m.type === "ready" && resolve(m)));
-go.run(instance);
-await ready;
-
-// run runs code with all of its input given up front as stdin, or, with typed,
-// the way the page runs it: each read the program asks for gets the next
-// typed line, and the end of the input once there are none
-function run(code, { stdin = "", typed } = {}) {
-  return new Promise((resolve) => {
-    let out = "";
-    let reads = 0;
-    const lines = [...(typed ?? [])];
-    listener = (m) => {
-      if (m.type === "out") out += m.text;
-      if (m.type === "read") {
-        reads++;
-        if (lines.length > 0) globalThis.evieInput(lines.shift());
-        else globalThis.evieEOF();
-      }
-      if (m.type === "done") resolve({ ...m, out, reads });
-    };
-    if (typed) globalThis.evieRun(code);
-    else globalThis.evieRun(code, stdin);
-  });
-}
 
 const cases = [
   { name: "expression", code: "1 + 2", check: (r) => r.result === "3" },
@@ -96,6 +62,14 @@ for (const step of tour) {
   if (tourOutput[step.slug]) cases.push({ name: `tour ${step.slug} prints what the lesson says`, code: step.code, check: (r) => r.out === tourOutput[step.slug] });
   if (tourSolved[step.slug]) cases.push({ name: `tour ${step.slug}, solution prints what the lesson says`, code: step.solution, check: (r) => r.out.startsWith(tourSolved[step.slug]) });
 }
+
+// the reference's blocks that are offered to run in place do run, and every
+// complete program it shows is among them
+const reference = JSON.parse(await readFile(join(here, "..", "src", "generated", "reference.json"), "utf8"));
+reference.forEach((code, i) => cases.push({ name: `reference example ${i + 1}`, code, check: (r) => !r.error && r.out.length > 0 }));
+const syntax = (await readFile(join(here, "..", "..", "docs", "syntax.md"), "utf8")).replaceAll("\r\n", "\n");
+const programs = [...syntax.matchAll(/^```\w*\n([\s\S]*?)^```$/gm)].map((m) => m[1].trimEnd()).filter((code) => /^package main\b/.test(code) && /^fn main\(/m.test(code));
+cases.push({ name: `the reference's ${programs.length} complete programs run in place`, code: "1", check: () => programs.length >= 3 && programs.every((code) => reference.includes(code)) });
 
 let failed = 0;
 for (const c of cases) {

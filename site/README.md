@@ -8,7 +8,10 @@ drifts from the code:
   the lesson, the program, the tasks under "Your turn" and a solution. The
   tests run every program and solution;
 - the reference comes from [`docs/syntax.md`](../docs/syntax.md), one page per
-  `##` section, and Getting Started from the README's setup section;
+  `##` section, and Getting Started from the README's setup section.
+  A block of it that runs by itself and prints something becomes an example
+  that runs in place; the build finds those by running each block through
+  `evie.wasm`, so it needs `npm run wasm` first;
 - the playground's examples are the programs in [`src/samples/`](src/samples),
   listed with their titles in [`scripts/build-content.mjs`](scripts/build-content.mjs);
 - the playground runs Evie compiled to WebAssembly ([`wasm/main.go`](wasm/main.go))

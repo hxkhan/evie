@@ -56,6 +56,28 @@ function resolveLink(href, from) {
   return `${repoURL}/blob/main/${path}`;
 }
 
+// A block of the reference that is a program by itself can be run where it
+// stands: one that runs without an error and prints something. That is found
+// by running each block through evie.wasm, so a block is never offered to run
+// unless it does. The rest are fragments, which stay as they are.
+const fences = (text) => [...text.matchAll(/^```(\w*)\n([\s\S]*?)^```$/gm)].map((m) => ({ lang: m[1], code: m[2].trimEnd() }));
+const runnable = new Set();
+{
+  let run;
+  try {
+    ({ run } = await import("./wasm.mjs"));
+  } catch (err) {
+    throw new Error(`cannot load public/evie.wasm to find the runnable examples; run "npm run wasm" first (${err.message})`);
+  }
+  for (const file of ["docs/syntax.md", "docs/getting-started.md"]) {
+    for (const { lang, code } of fences(read(file))) {
+      if ((lang && lang !== "go" && lang !== "evie") || isGoCode(code) || runnable.has(code)) continue;
+      const r = await run(code);
+      if (!r.error && r.out.length > 0) runnable.add(code);
+    }
+  }
+}
+
 function markdown(from) {
   const md = new Marked();
   md.use({
@@ -64,6 +86,10 @@ function markdown(from) {
         const evie = !lang || lang === "go" || lang === "evie";
         const goHost = evie && isGoCode(text);
         const body = evie ? highlight(text, goHost ? "go" : "evie") : escapeHTML(text);
+        // the highlighted code is what shows until the editor takes its place
+        if (evie && !goHost && runnable.has(text.trimEnd())) {
+          return `<div class="live live--doc" data-name="example.ev"><pre class="code live__source"><code>${body}</code></pre></div>\n`;
+        }
         const run = evie && !goHost ? `<a class="code-run" href="${playLink(text)}">Open in playground</a>` : "";
         return `<div class="code-block"><pre class="code"><code>${body}</code></pre>${run}<button class="code-copy" type="button" aria-label="Copy code">Copy</button></div>\n`;
       },
@@ -253,6 +279,9 @@ const steps = readdirSync(join(site, "src/tour"))
     };
   });
 
+// what the tests check of the reference: which blocks can be run in place
+write("src/generated/reference.json", JSON.stringify([...runnable], null, 2));
+
 // the programs the tests run: every step's and every solution's
 write(
   "src/generated/tour.json",
@@ -378,3 +407,5 @@ write(
 write("public/favicon.svg", mark.replace('class="mark"', 'xmlns="http://www.w3.org/2000/svg"').replace("<circle", '<circle fill="#b23c0b"').replace("<path", '<path fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"'));
 
 console.log(`wrote the home page, the playground, ${steps.length} tour steps, ${sections.length + 1} reference pages and ${examples.length} examples (base ${base})`);
+// evie.wasm keeps Node running
+process.exit(0);

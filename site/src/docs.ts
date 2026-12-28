@@ -1,5 +1,5 @@
-// Guide pages: copy buttons on code blocks and an "On this page" list that
-// follows the reader.
+// Reference pages: copy buttons on code blocks, examples that run in place
+// and an "On this page" list that follows the reader.
 import "./common";
 
 for (const button of document.querySelectorAll<HTMLButtonElement>(".code-copy")) {
@@ -16,6 +16,13 @@ for (const button of document.querySelectorAll<HTMLButtonElement>(".code-copy"))
     }
     setTimeout(() => (button.textContent = "Copy"), 1500);
   });
+}
+
+// the examples that are programs by themselves run where they stand; the
+// editor is fetched only on a page that has one
+const examples = [...document.querySelectorAll<HTMLElement>(".live")];
+if (examples.length > 0) {
+  import("./live").then(({ mountLive }) => examples.forEach((example) => mountLive(example)));
 }
 
 const links = new Map<string, HTMLAnchorElement>();

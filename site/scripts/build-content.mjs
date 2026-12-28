@@ -6,7 +6,7 @@
 // which are not committed.
 //
 //	node scripts/build-content.mjs        (SITE_BASE=/evie/ for a project page)
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
@@ -52,29 +52,35 @@ const playLink = (code) => `${base}play/#code=${Buffer.from(code, "utf8").toStri
 // links in the markdown point at files in the repository; on the site they go to GitHub
 function resolveLink(href, from) {
   if (/^(https?:|mailto:|#)/.test(href)) return href;
+  // a page of the site itself, in a page written for the site
+  if (href.startsWith("/")) return `${base}${href.slice(1)}`;
   const path = new URL(href, `https://x/${from}`).pathname.slice(1);
   return `${repoURL}/blob/main/${path}`;
 }
 
 // A block of the reference that is a program by itself can be run where it
-// stands: one that runs without an error and prints something. That is found
-// by running each block through evie.wasm, so a block is never offered to run
-// unless it does. The rest are fragments, which stay as they are.
-const fences = (text) => [...text.matchAll(/^```(\w*)\n([\s\S]*?)^```$/gm)].map((m) => ({ lang: m[1], code: m[2].trimEnd() }));
-const runnable = new Set();
+// stands: one that runs without an error and prints something, or one fenced
+// as `evie error`, which shows an error on purpose and has to raise one. That
+// is found by running each block through evie.wasm, so a block is never
+// offered to run unless it does, and what it printed goes on the page as its
+// output until the reader runs it again. The rest are fragments, which stay
+// as they are.
+const fences = (text) => [...text.matchAll(/^```([\w ]*)\n([\s\S]*?)^```$/gm)].map((m) => ({ info: m[1].split(" "), code: m[2].trimEnd() }));
+const runnable = new Map(); // code -> { out, error }
 let run;
-{
-  try {
-    ({ run } = await import("./wasm.mjs"));
-  } catch (err) {
-    throw new Error(`cannot load public/evie.wasm to find the runnable examples; run "npm run wasm" first (${err.message})`);
-  }
-  for (const file of ["docs/syntax.md", "docs/getting-started.md"]) {
-    for (const { lang, code } of fences(read(file))) {
-      if ((lang && lang !== "go" && lang !== "evie") || isGoCode(code) || runnable.has(code)) continue;
-      const r = await run(code);
-      if (!r.error && r.out.length > 0) runnable.add(code);
-    }
+try {
+  ({ run } = await import("./wasm.mjs"));
+} catch (err) {
+  throw new Error(`cannot load public/evie.wasm to find the runnable examples; run "npm run wasm" first (${err.message})`);
+}
+async function findRunnable(file, text) {
+  for (const { info, code } of fences(text)) {
+    const [lang, wanted] = info;
+    if ((lang && lang !== "go" && lang !== "evie") || isGoCode(code) || runnable.has(code)) continue;
+    const r = await run(code);
+    if (wanted === "error" && !r.error) throw new Error(`${file}: an example fenced as an error runs without one:\n${code}`);
+    if (wanted === "error" || (!r.error && r.out.length > 0)) runnable.set(code, { out: r.out, error: r.error ?? "", result: r.result });
+    else if (wanted === "run") throw new Error(`${file}: an example fenced to run ${r.error ? `fails: ${r.error}` : "prints nothing"}:\n${code}`);
   }
 }
 
@@ -82,13 +88,17 @@ function markdown(from) {
   const md = new Marked();
   md.use({
     renderer: {
-      code({ text, lang }) {
+      code({ text, lang: info }) {
+        const lang = (info ?? "").split(" ")[0];
         const evie = !lang || lang === "go" || lang === "evie";
         const goHost = evie && isGoCode(text);
         const body = evie ? highlight(text, goHost ? "go" : "evie") : escapeHTML(text);
         // the highlighted code is what shows until the editor takes its place
-        if (evie && !goHost && runnable.has(text.trimEnd())) {
-          return `<div class="live live--doc" data-name="example.ev"><pre class="code live__source"><code>${body}</code></pre></div>\n`;
+        const ran = evie && !goHost ? runnable.get(text.trimEnd()) : undefined;
+        if (ran) {
+          const result = ran.result !== undefined ? `<pre class="live__result" hidden>${escapeHTML(ran.result)}</pre>` : "";
+          const error = ran.error ? `<pre class="live__error" hidden>${escapeHTML(ran.error.trimEnd())}</pre>` : "";
+          return `<div class="live live--doc" data-name="example.ev"><pre class="code live__source"><code>${body}</code></pre><pre class="live__out" hidden>${escapeHTML(ran.out)}</pre>${result}${error}</div>\n`;
         }
         const run = evie && !goHost ? `<a class="code-run" href="${playLink(text)}">Open in playground</a>` : "";
         return `<div class="code-block"><pre class="code"><code>${body}</code></pre>${run}<button class="code-copy" type="button" aria-label="Copy code">Copy</button></div>\n`;
@@ -240,6 +250,19 @@ for (const s of sections) {
 }
 if (Object.keys(written).some((slug) => !sections.some((s) => s.slug === slug))) throw new Error("a written page has no section of docs/syntax.md to take the place of");
 
+// A section can also be written for the site as prose: src/reference/<slug>.md
+// then takes the place of the section of docs/syntax.md, with every example
+// in it made to stand alone so that it runs.
+for (const s of sections) {
+  const file = `site/src/reference/${s.slug}.md`;
+  if (written[s.slug] || !existsSync(join(repo, file))) continue;
+  const text = read(file).trim();
+  await findRunnable(file, text);
+  written[s.slug] = { html: markdown(file).parse(text), source: file };
+  s.subs = [...text.matchAll(/^### (.+)$/gm)].map((m) => ({ title: m[1], id: slugify(m[1]) }));
+}
+for (const file of ["docs/syntax.md", "docs/getting-started.md"]) await findRunnable(file, read(file));
+
 const md = markdown("docs/syntax.md");
 const overviewHTML =
   md.parse(intro) +
@@ -328,7 +351,7 @@ const steps = readdirSync(join(site, "src/tour"))
   });
 
 // what the tests check of the reference: which blocks can be run in place
-write("src/generated/reference.json", JSON.stringify([...runnable], null, 2));
+write("src/generated/reference.json", JSON.stringify([...runnable].map(([code, ran]) => ({ code, fails: ran.error !== "" })), null, 2));
 
 // the programs the tests run: every step's and every solution's
 write(

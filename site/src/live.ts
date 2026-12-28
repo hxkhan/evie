@@ -43,6 +43,14 @@ export type Live = {
 
 export function mountLive(root: HTMLElement): Live {
   let original = (root.querySelector(".live__source")?.textContent ?? "").replace(/^\n/, "").trimEnd();
+  // what the example printed when the site was built, shown until it is run
+  const built = root.querySelector(".live__out")
+    ? {
+        out: root.querySelector(".live__out")!.textContent ?? "",
+        result: root.querySelector(".live__result")?.textContent ?? undefined,
+        error: root.querySelector(".live__error")?.textContent ?? undefined,
+      }
+    : null;
   root.replaceChildren();
 
   const name = el("span", "live__name", root.dataset.name ?? "example.ev");
@@ -63,7 +71,12 @@ export function mountLive(root: HTMLElement): Live {
   const autorun = root.dataset.autorun !== undefined;
   const outputPane = el("div", "live__output-pane");
   outputPane.append(outputTitle, output);
-  outputPane.hidden = !autorun;
+  outputPane.hidden = !autorun && !built;
+  if (built) {
+    if (built.out) output.append(el("span", "out", built.out));
+    if (built.result !== undefined) output.append(el("span", "result", built.result));
+    if (built.error) output.append(el("span", "error", built.error));
+  }
   const codePane = el("div", "live__code-pane");
   codePane.append(bar, editorHost);
   root.append(codePane, outputPane);

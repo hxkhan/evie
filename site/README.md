@@ -7,17 +7,21 @@ drifts from the code:
 - the tour is the steps in [`src/tour/`](src/tour), one file each: a header,
   the lesson, the program, the tasks under "Your turn" and a solution. The
   tests run every program and solution;
-- the reference comes from [`docs/syntax.md`](../docs/syntax.md), one page per
-  `##` section, and Getting Started from the README's setup section.
-  A block of it that runs by itself and prints something becomes an example
-  that runs in place; the build finds those by running each block through
-  `evie.wasm`, so it needs `npm run wasm` first;
-- a page of the reference can be written for the site instead, and then takes
-  the place of its section of `docs/syntax.md`. Operators, the collection
-  methods and the standard library are such pages: tables of calls the reader
-  can edit, described in [`src/reference/lab.mjs`](src/reference/lab.mjs) with
-  one data file each beside it. The build puts each call's real result on the
-  page, and the tests run every call;
+- the reference is written for the site, one page per section. Most pages
+  are prose in [`src/reference/`](src/reference) (`<slug>.md`) in which every
+  example stands alone, so it runs where it is and shows what it printed when
+  the site was built. An example fenced as `evie error` is there to show an
+  error, and one fenced as `evie run` must run. Operators, the collection
+  methods and the standard library are tables of calls the reader can edit,
+  described in [`src/reference/lab.mjs`](src/reference/lab.mjs) with one data
+  file each. The build runs every example and call, so it needs `npm run wasm`
+  first, and so do the tests;
+- [`docs/syntax.md`](../docs/syntax.md) still gives the reference its sections
+  and their order, and the Go Host Embedding page its text; Getting Started
+  comes from [`docs/getting-started.md`](../docs/getting-started.md);
+- a program that starts tasks draws who ran when under its output, from the
+  steps the scheduler reports through `Options.OnTask`
+  ([`src/timeline.ts`](src/timeline.ts));
 - the playground's examples are the programs in [`src/samples/`](src/samples),
   listed with their titles in [`scripts/build-content.mjs`](scripts/build-content.mjs);
 - the playground runs Evie compiled to WebAssembly ([`wasm/main.go`](wasm/main.go))

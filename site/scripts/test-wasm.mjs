@@ -73,13 +73,11 @@ for (const step of tour) {
   if (tourSolved[step.slug]) cases.push({ name: `tour ${step.slug}, solution prints what the lesson says`, code: step.solution, check: (r) => r.out.startsWith(tourSolved[step.slug]) });
 }
 
-// the reference's blocks that are offered to run in place do run, and every
-// complete program it shows is among them
+// the reference's examples that are offered to run in place do run: each
+// prints something, or fails where it is there to show an error
 const reference = JSON.parse(await readFile(join(here, "..", "src", "generated", "reference.json"), "utf8"));
-reference.forEach((code, i) => cases.push({ name: `reference example ${i + 1}`, code, check: (r) => !r.error && r.out.length > 0 }));
-const syntax = (await readFile(join(here, "..", "..", "docs", "syntax.md"), "utf8")).replaceAll("\r\n", "\n");
-const programs = [...syntax.matchAll(/^```\w*\n([\s\S]*?)^```$/gm)].map((m) => m[1].trimEnd()).filter((code) => /^package main\b/.test(code) && /^fn main\(/m.test(code));
-cases.push({ name: `the reference's ${programs.length} complete programs run in place`, code: "1", check: () => programs.length >= 3 && programs.every((code) => reference.includes(code)) });
+reference.forEach(({ code, fails }, i) => cases.push({ name: `reference example ${i + 1}`, code, check: (r) => (fails ? Boolean(r.error) : !r.error && r.out.length > 0) }));
+cases.push({ name: `the reference has ${reference.length} examples that run in place`, code: "1", check: () => reference.length >= 30 });
 
 let failed = 0;
 

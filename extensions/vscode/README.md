@@ -2,6 +2,16 @@
 
 Language support for [Evie](https://github.com/hxkhan/evie) (`.ev` files).
 
+## Install
+
+Search for **Evie Programming Language** in the Extensions view, or run:
+
+```bash
+code --install-extension hxkhan.evie-lang
+```
+
+It is on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=hxkhan.evie-lang).
+
 ## Features
 
 - **Errors as you type.** Every syntax error of a file, and the compile errors of every function, class and statement, checked across the files and packages a program imports. Nothing is run to find them.
@@ -36,9 +46,9 @@ npm install
 npm run build        # type check, bundle with esbuild, compile the analysis to WebAssembly
 npm test             # drive the language server over the protocol on a sample workspace
 npm run test:vscode  # run the extension inside a real VS Code (downloaded once into .vscode-test/)
-npm run package      # build and write evie-<version>.vsix
+npm run package      # build and write evie-lang-<version>.vsix
 ```
 
-Install the `.vsix` with **Extensions → … → Install from VSIX...**. To try the extension without packaging it, build it and run `code --extensionDevelopmentPath=.` from this folder.
+To install a build of your own, use the `.vsix` with **Extensions → … → Install from VSIX...**. To try the extension without packaging it, build it and run `code --extensionDevelopmentPath=.` from this folder.
 
 The analysis lives in the repository's [`analysis`](../../analysis) package, which has its own Go tests; [`lsp/`](lsp) exposes it to the server in [`src/server.ts`](src/server.ts), and [`src/extension.ts`](src/extension.ts) starts the server.

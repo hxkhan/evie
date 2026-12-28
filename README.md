@@ -24,7 +24,7 @@ Click the code to run it in your browser.
 - **Concurrency without locks.** `go` starts a task and `await` waits for it. Only one task runs at a time and tasks hand over only when they wait, so shared state needs no locks.
 - **Familiar.** Classes with inheritance, closures, `for ... in`, `switch`, and errors you can `catch` and tell apart by kind.
 - **Made to embed.** Call Go from scripts and scripts from Go, unmarshal results into structs, lend Go types to scripts with their own operators, confine file access, and stop runaway scripts with a context.
-- **Tooling.** A REPL, a VS Code extension with live errors, completion and go to definition, and a playground that runs in the browser.
+- **Tooling.** A REPL, a [VS Code extension](https://marketplace.visualstudio.com/items?itemName=hxkhan.evie-lang) with live errors, completion and go to definition, and a playground that runs in the browser.
 
 ## Install
 

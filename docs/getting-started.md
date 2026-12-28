@@ -39,7 +39,13 @@ go build ./evie
 ```
 
 ## Editor Support
-The VS Code extension in [extensions/vscode](../extensions/vscode) shows errors as you type, and offers go to definition, find all references, hover, completion and an outline. Its analysis is Evie's own compiler, compiled to WebAssembly, so it needs nothing else installed. Build it with `npm install && npm run package` in that folder, then install the `.vsix`. Other tools can use the [analysis](https://pkg.go.dev/github.com/hxkhan/evie/analysis) package directly.
+The [VS Code extension](https://marketplace.visualstudio.com/items?itemName=hxkhan.evie-lang) shows errors as you type, and offers go to definition, find all references, hover, completion and an outline. Its analysis is Evie's own compiler, compiled to WebAssembly, so it needs nothing else installed. Install it by searching for **Evie Programming Language** in the Extensions view, or from the command line:
+
+```bash
+code --install-extension hxkhan.evie-lang
+```
+
+Its source is in [extensions/vscode](../extensions/vscode). Other tools can use the [analysis](https://pkg.go.dev/github.com/hxkhan/evie/analysis) package directly.
 
 ## Run Tests
 ```bash

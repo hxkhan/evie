@@ -7,9 +7,9 @@ name: VS Code extension
 on:
   push:
     branches: [main]
-    paths: ["extensions/vscode/**", "**/*.go", "go.mod", "docs/syntax.md", ".github/workflows/vscode.yml"]
+    paths: ["extensions/vscode/**", "**/*.go", "go.mod", ".github/workflows/vscode.yml"]
   pull_request:
-    paths: ["extensions/vscode/**", "**/*.go", "go.mod", "docs/syntax.md", ".github/workflows/vscode.yml"]
+    paths: ["extensions/vscode/**", "**/*.go", "go.mod", ".github/workflows/vscode.yml"]
   workflow_dispatch:
 
 permissions:

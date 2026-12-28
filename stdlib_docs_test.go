@@ -35,52 +35,57 @@ func TestStdlibIsDocumented(t *testing.T) {
 	}
 }
 
-// the guide's standard library tables name every member, and mark exactly the
-// ones that yield
-func TestGuideMatchesStdlib(t *testing.T) {
-	text, err := os.ReadFile("docs/syntax.md")
+// the Standard Library page of the site names every member, and marks exactly
+// the ones that yield. The page is data (site/src/reference/stdlib.mjs), read
+// here as text: a package starts at its `id: "name"`, anything written as
+// `name(` in backticks or as pkg.name counts as naming a member, and a member
+// yields when a line or sentence that names it says **yields**.
+func TestReferenceMatchesStdlib(t *testing.T) {
+	text, err := os.ReadFile("site/src/reference/stdlib.mjs")
 	if err != nil {
 		t.Fatal(err)
 	}
-	section := string(text)
-	section = section[strings.Index(section, "## 12. Standard Library"):]
-	if end := strings.Index(section[3:], "\n## "); end >= 0 {
-		section = section[:end+3]
-	}
+	heading := regexp.MustCompile(`^\s*id: "([a-z]+)",$`)
+	ticked := regexp.MustCompile("`(?:[a-z]+\\.)?([A-Za-z0-9]+)")
+	units := strings.NewReplacer(`\n`, "\n", ". ", "\n").Replace(string(text))
 
-	listed := map[string]map[string]bool{} // package -> members the guide names
-	heading := regexp.MustCompile("^### `([a-z]+)`")
-	name := regexp.MustCompile("`(?:[a-z]+\\.)?([A-Za-z0-9]+)")
+	listed := map[string]map[string]bool{} // package -> members the page names
+	yields := map[string]map[string]bool{} // package -> members it says yield
 	var pkgName string
-	for _, line := range strings.Split(section, "\n") {
+	for _, line := range strings.Split(units, "\n") {
 		if m := heading.FindStringSubmatch(line); m != nil {
 			pkgName = m[1]
-			listed[pkgName] = map[string]bool{}
+			listed[pkgName], yields[pkgName] = map[string]bool{}, map[string]bool{}
 			continue
 		}
 		pkg := stdPackages[pkgName]
-		if pkg == nil || !strings.HasPrefix(line, "| `") {
+		if pkg == nil {
 			continue
 		}
-		cells := strings.Split(line, "|")
-		yields := strings.Contains(line, "**yields**")
-		for _, m := range name.FindAllStringSubmatch(cells[1], -1) {
-			member := m[1]
-			listed[pkgName][member] = true
-			d, ok := pkg.Describe(member)
-			if !ok {
-				t.Errorf("the guide lists %s.%s, which does not exist", pkgName, member)
-				continue
+		names := ticked.FindAllStringSubmatch(line, -1)
+		names = append(names, regexp.MustCompile(`\b`+pkgName+`\.([A-Za-z0-9]+)`).FindAllStringSubmatch(line, -1)...)
+		for _, m := range names {
+			if _, ok := pkg.Describe(m[1]); !ok {
+				continue // a word in backticks that is not a member
 			}
-			if d.Yields != yields {
-				t.Errorf("%s.%s: the guide says yields=%v, the code says %v", pkgName, member, yields, d.Yields)
+			listed[pkgName][m[1]] = true
+			if strings.Contains(line, "**yields**") {
+				yields[pkgName][m[1]] = true
 			}
 		}
 	}
 	for pkgName, pkg := range stdPackages {
+		if listed[pkgName] == nil {
+			t.Errorf("the page has no table for %s", pkgName)
+			continue
+		}
 		for _, member := range pkg.Members() {
 			if !listed[pkgName][member] {
-				t.Errorf("the guide does not list %s.%s", pkgName, member)
+				t.Errorf("the page does not name %s.%s", pkgName, member)
+				continue
+			}
+			if d, _ := pkg.Describe(member); d.Yields != yields[pkgName][member] {
+				t.Errorf("%s.%s: the page says yields=%v, the code says %v", pkgName, member, yields[pkgName][member], d.Yields)
 			}
 		}
 	}

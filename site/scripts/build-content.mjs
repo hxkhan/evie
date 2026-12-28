@@ -1,12 +1,12 @@
 // Generates the site's pages from the repository: the guide from
-// docs/syntax.md and docs/getting-started.md, the playground's examples
+// site/src/reference and docs/getting-started.md, the playground's examples
 // from src/samples, and the home and playground pages from src/pages, each
 // with the shared header and footer, and the tour from src/tour. Run it
 // before vite; it writes index.html, play/, docs/, tour/ and src/generated/,
 // which are not committed.
 //
 //	node scripts/build-content.mjs        (SITE_BASE=/evie/ for a project page)
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
@@ -135,17 +135,10 @@ ${active === "play" ? "" : footer({ base })}
 
 // ---------------------------------------------------------------- the guide
 
-const guide = read("docs/syntax.md");
-const parts = guide.split(/^## /m);
-const intro = parts[0].replace(/^# .*\n/, "").replace(/\n---\s*$/, "").trim();
-const sections = parts.slice(1).map((chunk, i) => {
-  const nl = chunk.indexOf("\n");
-  const rawTitle = chunk.slice(0, nl).trim();
-  const title = rawTitle.replace(/^\d+\.\s*/, "");
-  const md = chunk.slice(nl + 1).replace(/\n---\s*$/, "").trim();
-  const subs = [...md.matchAll(/^### (.+)$/gm)].map((m) => ({ title: m[1], id: slugify(m[1]) }));
-  return { number: i + 1, rawTitle, title, slug: slugify(rawTitle), md, subs };
-});
+// The reference is written for the site: src/reference/index.mjs lists its
+// pages, and each is prose or a set of live tables beside it.
+const intro = read("site/src/reference/overview.md").trim();
+const sections = (await import("../src/reference/index.mjs")).default.map((page, i) => ({ ...page, number: i + 1, slug: slugify(page.title), subs: [] }));
 
 // Getting started comes from docs/getting-started.md, its sections one level down
 const setup = read("docs/getting-started.md").replace(/^# .*\n/, "").replace(/^## /gm, "### ").trim();
@@ -202,9 +195,7 @@ function docsPage({ key, title, eyebrow, html, subs, prev, next, source }) {
   });
 }
 
-// A page of the reference that is written for the site takes the place of
-// its section of docs/syntax.md. These are tables of calls the reader can
-// edit (src/reference/lab.mjs), each with the result it really gives.
+// Some pages of the reference are tables of calls the reader can edit (src/reference/lab.mjs), each with the result it really gives.
 const lab = await import("../src/reference/lab.mjs");
 const field = (code, label) =>
   `<span class="lab__field"><pre aria-hidden="true"><code>${lab.highlight(code)}</code></pre><input value="${escapeHTML(code)}" aria-label="${label}" spellcheck="false" autocapitalize="off" autocomplete="off"></span>`;
@@ -239,31 +230,23 @@ async function labPage(file) {
   }
   return { html, source: `site/src/reference/${file}.mjs`, subs: page.tables.map((t) => ({ title: t.title, id: t.id })) };
 }
-const written = {
-  operators: await labPage("operators"),
-  "built-in-collection-methods": await labPage("collections"),
-  "standard-library": await labPage("stdlib"),
-};
+// the rest are prose, in which an example that stands alone runs in place
+const written = {};
 for (const s of sections) {
-  if (!written[s.slug]) continue;
-  s.subs = written[s.slug].subs;
-}
-if (Object.keys(written).some((slug) => !sections.some((s) => s.slug === slug))) throw new Error("a written page has no section of docs/syntax.md to take the place of");
-
-// A section can also be written for the site as prose: src/reference/<slug>.md
-// then takes the place of the section of docs/syntax.md, with every example
-// in it made to stand alone so that it runs.
-for (const s of sections) {
-  const file = `site/src/reference/${s.slug}.md`;
-  if (written[s.slug] || !existsSync(join(repo, file))) continue;
+  if (s.lab) {
+    written[s.slug] = await labPage(s.file);
+    s.subs = written[s.slug].subs;
+    continue;
+  }
+  const file = `site/src/reference/${s.file}.md`;
   const text = read(file).trim();
   await findRunnable(file, text);
   written[s.slug] = { html: markdown(file).parse(text), source: file };
   s.subs = [...text.matchAll(/^### (.+)$/gm)].map((m) => ({ title: m[1], id: slugify(m[1]) }));
 }
-for (const file of ["docs/syntax.md", "docs/getting-started.md"]) await findRunnable(file, read(file));
+await findRunnable("docs/getting-started.md", read("docs/getting-started.md"));
 
-const md = markdown("docs/syntax.md");
+const md = markdown("site/src/reference/overview.md");
 const overviewHTML =
   md.parse(intro) +
   `<h2 id="getting-started"><a class="anchor" href="#getting-started" aria-hidden="true">#</a>Getting started</h2>\n` +
@@ -280,7 +263,7 @@ write(
     html: overviewHTML,
     subs: overviewSubs,
     next: { href: `docs/${sections[0].slug}/`, label: inline(sections[0].title) },
-    source: "docs/syntax.md",
+    source: "site/src/reference/overview.md",
   }),
 );
 sections.forEach((s, i) => {
@@ -292,11 +275,11 @@ sections.forEach((s, i) => {
       key: s.slug,
       title: inline(s.title),
       eyebrow: `Reference · ${s.number} of ${sections.length}`,
-      html: written[s.slug]?.html ?? md.parse(s.md),
+      html: written[s.slug].html,
       subs: s.subs,
       prev,
       next,
-      source: written[s.slug]?.source ?? "docs/syntax.md",
+      source: written[s.slug].source,
     }),
   );
 });

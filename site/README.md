@@ -16,9 +16,9 @@ drifts from the code:
   described in [`src/reference/lab.mjs`](src/reference/lab.mjs) with one data
   file each. The build runs every example and call, so it needs `npm run wasm`
   first, and so do the tests;
-- [`docs/syntax.md`](../docs/syntax.md) still gives the reference its sections
-  and their order, and the Go Host Embedding page its text; Getting Started
-  comes from [`docs/getting-started.md`](../docs/getting-started.md);
+- [`src/reference/index.mjs`](src/reference/index.mjs) lists the pages in
+  order, and `overview.md` opens the reference; Getting Started comes from
+  [`docs/getting-started.md`](../docs/getting-started.md);
 - a program that starts tasks draws who ran when under its output, from the
   steps the scheduler reports through `Options.OnTask`
   ([`src/timeline.ts`](src/timeline.ts));
@@ -45,7 +45,7 @@ npm run build     # everything, into dist/
 npm test          # run programs through evie.wasm under Node
 ```
 
-`npm run dev` regenerates the pages once; after editing `docs/syntax.md`,
+`npm run dev` regenerates the pages once; after editing `src/reference/`,
 `src/samples/` or `src/pages`, run `npm run content` again.
 
 With the site built and `npx vite preview --port 4173` running,

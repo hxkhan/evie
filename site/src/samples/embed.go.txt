@@ -4,21 +4,19 @@ import (
 	"fmt"
 
 	"github.com/hxkhan/evie"
+	"github.com/hxkhan/evie/vm"
 )
 
 func main() {
-	eng := evie.New()
+	// a package of Go functions that scripts can import
+	api := vm.NewPackage("api")
+	api.Native("double", vm.Func1(func(n int) int { return n * 2 }))
+
+	eng := evie.New(evie.Options{Packages: []*vm.Package{api}})
 	defer eng.Close()
 
-	_, err := eng.Eval(`package main
-fn greet(name) => "Hello, " + name + "!"`)
-	if err != nil {
-		panic(err)
-	}
+	eng.Eval(script)
 
-	v, err := eng.Call("main.greet", "Gopher")
-	if err != nil {
-		panic(err)
-	}
-	fmt.Println(v) // Hello, Gopher!
+	val, _ := eng.Call("main.compute", 20)
+	fmt.Println(val) // 41
 }

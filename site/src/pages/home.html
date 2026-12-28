@@ -1,54 +1,50 @@
 <main class="home">
   <section class="hero">
-    <div class="hero__text">
-      <p class="eyebrow">A scripting language for Go programs</p>
-      <h1>Small, fast, and safe by default.</h1>
-      <p class="lede">Evie is a dynamically typed language written in pure Go. Bindings are immutable unless you say otherwise, tasks run as cooperative fibers you can await, and a Go program can embed it in a few lines.</p>
-      <div class="actions">
-        <a class="button button--primary" href="{{base}}play/">Open the playground</a>
-        <a class="button" href="{{base}}docs/">Read the guide</a>
-      </div>
-      <p class="install"><span class="install__label">Install the CLI</span><code>go install github.com/hxkhan/evie/evie@latest</code></p>
-    </div>
-    <figure class="hero__code code-card">
-      <figcaption><span>account.ev</span><a href="{{base}}play/#example=hero">Run it</a></figcaption>
-      <pre class="code" data-sample="hero.ev"></pre>
-    </figure>
+    <p class="eyebrow">A scripting language for Go programs</p>
+    <h1>Don't read about it. Break it.</h1>
+    <p class="lede">Evie is small, fast and safe by default. Every example on this site is the real interpreter running in your browser. Change the code and see what happens.</p>
   </section>
 
-  <section class="features" aria-labelledby="features-title">
-    <h2 id="features-title" class="section-title">What it feels like</h2>
-    <div class="feature-grid">
-      <article class="feature">
-        <h3>Immutable unless you ask</h3>
-        <p><code>x := 10</code> can never change. <code>var x := 10</code> can. Mistakes surface at compile time, not three calls later.</p>
-      </article>
-      <article class="feature">
-        <h3>Tasks you can await</h3>
-        <p><code>go</code> starts a fiber and hands back a task. <code>await</code>, <code>await.all</code>, <code>await.race</code>, timeouts and cancellation are built in. One fiber runs at a time, so shared state needs no locks.</p>
-      </article>
-      <article class="feature">
-        <h3>Classes with a fixed shape</h3>
-        <p>Fields are known when the program compiles, so <code>this.x</code> is a slot, not a lookup. Single inheritance, <code>super</code>, bound methods and <code>is</code> checks.</p>
-      </article>
-      <article class="feature">
-        <h3>Errors that point at the line</h3>
-        <p>Every error shows the source with the span underlined, the call trace, and a suggestion when a name is almost right.</p>
-      </article>
-      <article class="feature">
-        <h3>Made to be embedded</h3>
-        <p>Typed wrappers turn Go functions into natives. Host types, sandboxed files, context deadlines and <code>Interrupt</code> keep scripts on a leash.</p>
-      </article>
-      <article class="feature">
-        <h3>Fast, in pure Go</h3>
-        <p>No cgo, no JIT, a closure compiler over a 16-byte value. It is the fastest language you can embed in Go, 3 to 10 times ahead of the others, and a little faster than Lua 5.4 overall.</p>
-      </article>
+  <section class="demo" aria-label="Try Evie">
+    <div class="demo__tabs" role="tablist" aria-label="What to try">
+      <button class="demo__tab" type="button" role="tab" aria-selected="true" data-demo="safe">Safe by default</button>
+      <button class="demo__tab" type="button" role="tab" aria-selected="false" data-demo="tasks">Tasks without locks</button>
+      <button class="demo__tab" type="button" role="tab" aria-selected="false" data-demo="errors">Errors that help</button>
+    </div>
+    <div class="live live--split" data-name="safe.ev" data-autorun><script type="text/plain" class="live__source" data-sample="demo-safe.ev"></script></div>
+    <script type="text/plain" id="demo-safe" data-sample="demo-safe.ev"></script>
+    <script type="text/plain" id="demo-tasks" data-sample="demo-tasks.ev"></script>
+    <script type="text/plain" id="demo-errors" data-sample="demo-errors.ev"></script>
+    <p class="demo__note" data-demo="safe">A binding can never change unless you say <code>var</code>. The error names the line and the fix. Add <code>var</code> and run it again.</p>
+    <p class="demo__note" data-demo="tasks" hidden><code>go</code> starts a task and <code>await.all</code> waits for both. One task runs at a time and hands over only when it waits, so shared state needs no locks.</p>
+    <p class="demo__note" data-demo="errors" hidden>Errors underline the exact code and suggest the name you meant. Fix the typo and run it again.</p>
+    <div class="actions">
+      <a class="button button--primary button--large" href="{{base}}tour/">Take the tour</a>
+      <p class="install"><span class="install__label">Install the CLI</span><code>go install github.com/hxkhan/evie/evie@latest</code></p>
+    </div>
+  </section>
+
+  <section class="embed" aria-labelledby="embed-title">
+    <div class="embed__text">
+      <h2 id="embed-title" class="section-title">A few lines of Go to embed it</h2>
+      <p>Lend a Go function to a script, then call the script from Go. Arguments and results convert on the way in and out.</p>
+      <a class="button" href="{{base}}docs/go-host-embedding/">Embedding guide</a>
+    </div>
+    <div class="embed__code">
+      <figure class="code-card">
+        <figcaption><span>main.go</span></figcaption>
+        <pre class="code" data-sample="embed.go.txt"></pre>
+      </figure>
+      <figure class="code-card">
+        <figcaption><span>the script</span></figcaption>
+        <pre class="code" data-sample="embed-script.ev"></pre>
+      </figure>
     </div>
   </section>
 
   <section class="bench" aria-labelledby="bench-title">
     <div class="bench__text">
-      <h2 id="bench-title" class="section-title">How fast</h2>
+      <h2 id="bench-title" class="section-title">On par with Lua, in pure Go</h2>
       <p>Geometric mean of eight workloads, from recursion and closures to strings and matrix math, process start included. Lower is better.</p>
       <p class="small"><a href="{{repo}}/tree/main/benchmarks/compare">The suite and how it was measured</a></p>
     </div>
@@ -67,15 +63,8 @@
     </ol>
   </section>
 
-  <section class="embed" aria-labelledby="embed-title">
-    <div class="embed__text">
-      <h2 id="embed-title" class="section-title">A few lines of Go</h2>
-      <p>Create an engine, load a script, and call its functions from Go. Arguments and results convert on the way in and out.</p>
-      <a class="button" href="{{base}}docs/go-host-embedding/">Embedding guide</a>
-    </div>
-    <figure class="code-card">
-      <figcaption><span>main.go</span></figcaption>
-      <pre class="code" data-sample="embed.go.txt"></pre>
-    </figure>
+  <section class="closing">
+    <p class="closing__text">{{steps}} short steps, each one runnable.</p>
+    <a class="button button--large" href="{{base}}tour/">Start the tour</a>
   </section>
 </main>

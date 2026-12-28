@@ -1,9 +1,13 @@
 # Evie's website
 
-The guide and a playground that runs Evie in the browser. Everything is
-generated from the repository, so the site never drifts from the code:
+A tour with runnable steps, the reference and a playground, all running Evie
+in the browser. Everything is generated from the repository, so the site never
+drifts from the code:
 
-- the guide comes from [`docs/syntax.md`](../docs/syntax.md), one page per
+- the tour is the steps in [`src/tour/`](src/tour), one file each: a header,
+  the lesson, the program, the tasks under "Your turn" and a solution. The
+  tests run every program and solution;
+- the reference comes from [`docs/syntax.md`](../docs/syntax.md), one page per
   `##` section, and Getting Started from the README's setup section;
 - the playground's examples are the programs in [`src/samples/`](src/samples),
   listed with their titles in [`scripts/build-content.mjs`](scripts/build-content.mjs);
@@ -40,13 +44,15 @@ phone's width. `SHOTS=<dir>` also saves screenshots.
 
 | Path | What it is |
 |---|---|
-| `scripts/build-content.mjs` | writes `index.html`, `play/`, `docs/` and `src/generated/` (all generated, not committed) |
+| `scripts/build-content.mjs` | writes `index.html`, `play/`, `tour/`, `docs/` and `src/generated/` (all generated, not committed) |
 | `scripts/build-wasm.mjs` | builds `public/evie.wasm` and copies Go's `wasm_exec.js` |
 | `src/layout.mjs` | the head, header and footer every page shares |
 | `src/pages/` | the bodies of the home page and the playground |
 | `src/evie-syntax.js` | Evie's highlighting, used by the docs at build time and by the editor |
 | `src/styles.css` | the whole design: tokens for light and dark, then each page |
 | `src/play.ts` | the playground: editor, worker, output, sharing |
+| `src/live.ts`, `src/runner.ts` | a runnable example (editor, Run, output), and the worker the examples of a page share |
+| `src/tour.ts`, `src/main.ts` | the tour's tasks and progress, and the home page's tabbed example |
 | `src/assist.ts` | the editor's errors, completion and hover |
 | `public/evie-worker.js` | the worker that loads and runs Evie |
 

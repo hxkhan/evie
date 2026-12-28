@@ -41,7 +41,8 @@ export function header({ base, active }) {
   <div class="site-header__inner">
     <a class="brand" href="${base}">${mark}<span>evie</span></a>
     <nav class="site-nav" aria-label="Main">
-      ${link("docs/", "Docs", "docs")}
+      ${link("tour/", "Tour", "tour")}
+      ${link("docs/", "Reference", "docs")}
       ${link("play/", "Playground", "play")}
       <a href="${repoURL}" rel="noopener">GitHub</a>
     </nav>
@@ -58,7 +59,8 @@ export function footer({ base }) {
     <a class="brand brand--small" href="${base}">${mark}<span>evie</span></a>
     <p>A dynamically typed scripting language in pure Go. Apache-2.0.</p>
     <nav aria-label="Footer">
-      <a href="${base}docs/">Guide</a>
+      <a href="${base}tour/">Tour</a>
+      <a href="${base}docs/">Reference</a>
       <a href="${base}play/">Playground</a>
       <a href="${repoURL}" rel="noopener">Source</a>
     </nav>

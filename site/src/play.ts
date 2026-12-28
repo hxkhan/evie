@@ -2,12 +2,11 @@
 // pane that works like a terminal, examples and shareable links.
 import "./common";
 import { defaultKeymap, history as editHistory, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { bracketMatching, HighlightStyle, indentUnit, StreamLanguage, syntaxHighlighting } from "@codemirror/language";
+import { bracketMatching, indentUnit } from "@codemirror/language";
 import { EditorState, Prec } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
-import { tags } from "@lezer/highlight";
 import { assist } from "./assist";
-import { startState, token } from "./evie-syntax.js";
+import { evieLanguage } from "./editor";
 import examples from "./generated/examples.json";
 
 type Example = { id: string; title: string; code: string };
@@ -33,34 +32,6 @@ const maxOutput = 200_000; // characters kept on screen; a runaway print loop st
 
 // ---------------------------------------------------------------- editor
 
-const evie = StreamLanguage.define<ReturnType<typeof startState>>({
-  name: "evie",
-  startState: () => startState(),
-  copyState: (s) => ({ ...s, braces: [...s.braces] }),
-  token: (stream, state) => token(stream, state),
-  languageData: { commentTokens: { line: "//", block: { open: "/*", close: "*/" } } },
-  tokenTable: {
-    function: tags.function(tags.variableName),
-    type: tags.typeName,
-    builtin: tags.standard(tags.variableName),
-    property: tags.propertyName,
-  },
-});
-
-const highlighting = HighlightStyle.define([
-  { tag: tags.keyword, class: "t-keyword" },
-  { tag: tags.atom, class: "t-atom" },
-  { tag: tags.string, class: "t-string" },
-  { tag: tags.number, class: "t-number" },
-  { tag: tags.comment, class: "t-comment" },
-  { tag: tags.function(tags.variableName), class: "t-function" },
-  { tag: tags.typeName, class: "t-type" },
-  { tag: tags.standard(tags.variableName), class: "t-builtin" },
-  { tag: tags.propertyName, class: "t-property" },
-  { tag: tags.operator, class: "t-operator" },
-  { tag: tags.punctuation, class: "t-punctuation" },
-]);
-
 const view = new EditorView({
   parent: $("editor"),
   state: EditorState.create({
@@ -73,8 +44,7 @@ const view = new EditorView({
       editHistory(),
       bracketMatching(),
       indentUnit.of("    "),
-      evie,
-      syntaxHighlighting(highlighting),
+      evieLanguage,
       assist(`${import.meta.env.BASE_URL}evie-worker.js`),
       Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (run(), true) }, { key: "Mod-s", run: () => (share(), true) }])),
       keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),

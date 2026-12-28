@@ -1,11 +1,12 @@
 // Generates the site's pages from the repository: the guide from
 // docs/syntax.md and docs/getting-started.md, the playground's examples
 // from src/samples, and the home and playground pages from src/pages, each
-// with the shared header and footer. Run it before vite; it writes
-// index.html, play/, docs/ and src/generated/, which are not committed.
+// with the shared header and footer, and the tour from src/tour. Run it
+// before vite; it writes index.html, play/, docs/, tour/ and src/generated/,
+// which are not committed.
 //
 //	node scripts/build-content.mjs        (SITE_BASE=/evie/ for a project page)
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
@@ -124,10 +125,10 @@ function docsNav(current) {
         : "";
     return `<li${here ? ' class="is-current"' : ""}><a href="${base}${href}"${here ? ' aria-current="page"' : ""}>${label}</a>${children}</li>`;
   };
-  return `<nav class="docs-nav__list" aria-label="Guide">
+  return `<nav class="docs-nav__list" aria-label="Reference">
   <p class="docs-nav__heading">Start</p>
   <ul>${item("docs/", "Overview &amp; setup", "overview")}</ul>
-  <p class="docs-nav__heading">Language guide</p>
+  <p class="docs-nav__heading">Reference</p>
   <ol>${sections.map((s) => item(`docs/${s.slug}/`, inline(s.title), s.slug, s.subs)).join("")}</ol>
 </nav>`;
 }
@@ -158,7 +159,7 @@ function docsPage({ key, title, eyebrow, html, subs, prev, next, source }) {
 </div>`;
   return pageHTML({
     title: `${title.replace(/<[^>]+>/g, "")} · Evie`,
-    description: "The Evie language guide",
+    description: "The Evie language reference",
     active: "docs",
     entry: "docs.ts",
     body,
@@ -177,7 +178,7 @@ write(
   "docs/index.html",
   docsPage({
     key: "overview",
-    title: "The Evie guide",
+    title: "The Evie reference",
     eyebrow: "Overview",
     html: overviewHTML,
     subs: overviewSubs,
@@ -193,7 +194,7 @@ sections.forEach((s, i) => {
     docsPage({
       key: s.slug,
       title: inline(s.title),
-      eyebrow: `Language guide · ${s.number} of ${sections.length}`,
+      eyebrow: `Reference · ${s.number} of ${sections.length}`,
       html: md.parse(s.md),
       subs: s.subs,
       prev,
@@ -202,6 +203,126 @@ sections.forEach((s, i) => {
     }),
   );
 });
+
+// ---------------------------------------------------------------- the tour
+
+// A step is src/tour/NN-slug.md: a header of `key: value` lines between ---
+// lines (title, section, expect, and a `ref: label | page#heading` for each
+// link into the reference), the lesson, the program in a fenced block, the
+// tasks as a list under "## Your turn", and a block fenced `evie solution`.
+// A step whose program is Go shows it without running it.
+const referenceTargets = new Set(["", ...sections.flatMap((s) => [s.slug, ...s.subs.map((sub) => `${s.slug}#${sub.id}`)])]);
+
+const steps = readdirSync(join(site, "src/tour"))
+  .filter((f) => f.endsWith(".md"))
+  .sort()
+  .map((file, i) => {
+    const text = readFileSync(join(site, "src/tour", file), "utf8").replaceAll("\r\n", "\n");
+    const m = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text);
+    if (!m) throw new Error(`${file}: no header between --- lines`);
+    const meta = { refs: [] };
+    for (const line of m[1].split("\n")) {
+      const at = line.indexOf(":");
+      const key = line.slice(0, at).trim();
+      const value = line.slice(at + 1).trim();
+      if (key === "ref") {
+        const [label, target] = value.split("|").map((part) => part.trim());
+        if (!referenceTargets.has(target)) throw new Error(`${file}: the reference has no ${target}`);
+        meta.refs.push({ label, href: `docs/${target.replace("#", "/#")}${target.includes("#") ? "" : "/"}` });
+      } else meta[key] = value;
+    }
+    const blocks = [...m[2].matchAll(/^```(\w+)( solution)?\n([\s\S]*?)^```$/gm)];
+    const program = blocks.find((b) => !b[2]);
+    if (!meta.title || !program) throw new Error(`${file}: a step needs a title and a program`);
+    const [lesson, turn = ""] = m[2].slice(0, program.index).split(/^## Your turn$/m);
+    const tasks = [...m[2].slice(program.index + program[0].length).matchAll(/^- (.+)$/gm)].map((t) => t[1]);
+    const slug = file.replace(/^\d+-/, "").replace(/\.md$/, "");
+    return {
+      number: i + 1,
+      slug,
+      href: i === 0 ? "tour/" : `tour/${slug}/`,
+      title: meta.title,
+      section: meta.section ?? "",
+      expectError: meta.expect === "error",
+      refs: meta.refs,
+      lesson: (lesson + turn).trim(),
+      lang: program[1],
+      code: program[3].trimEnd(),
+      tasks,
+      solution: blocks.find((b) => b[2])?.[3].trimEnd() ?? "",
+    };
+  });
+
+// the programs the tests run: every step's and every solution's
+write(
+  "src/generated/tour.json",
+  JSON.stringify(steps.filter((s) => s.lang !== "go").map(({ slug, code, solution, expectError }) => ({ slug, code, solution, expectError })), null, 2),
+);
+
+// text inside a <script type="text/plain">, which ends only at a closing tag
+const plainScript = (code) => code.replaceAll("</", "<\\/");
+
+function tourPage(step) {
+  const prose = markdown("site/src/tour/step.md");
+  const rail = `<aside class="tour-rail">
+    <p class="tour-rail__heading">The tour · ${step.number} of ${steps.length}</p>
+    <div class="tour-rail__bar" role="presentation"><span style="width:${(step.number / steps.length) * 100}%"></span></div>
+    <ol>${steps
+      .map((s) => `<li><a href="${base}${s.href}" data-step="${s.slug}"${s === step ? ' aria-current="step"' : ""}>${inline(s.title)}</a></li>`)
+      .join("")}</ol>
+  </aside>`;
+  const turn = step.tasks.length
+    ? `<section class="turn" aria-labelledby="turn-title">
+      <h2 id="turn-title">Your turn</h2>
+      <ul>${step.tasks.map((t) => `<li><label><input type="checkbox"><span>${inline(t)}</span></label></li>`).join("")}</ul>
+      ${step.solution ? `<button class="turn__solution" type="button">Show a solution</button>` : ""}
+    </section>`
+    : "";
+  const refs = step.refs.length
+    ? `<div class="tour-refs"><p>In the reference</p><ul>${step.refs.map((r) => `<li><a href="${base}${r.href}">${inline(r.label)}</a></li>`).join("")}</ul></div>`
+    : "";
+  const example =
+    step.lang === "go"
+      ? `<figure class="code-card"><figcaption><span>main.go</span></figcaption><pre class="code"><code>${highlight(step.code, "go")}</code></pre></figure>`
+      : `<div class="live" data-name="${step.slug}.ev" data-autorun><script type="text/plain" class="live__source">\n${plainScript(step.code)}\n</script></div>
+      ${step.solution ? `<script type="text/plain" id="solution">\n${plainScript(step.solution)}\n</script>` : ""}`;
+  const prev = steps[step.number - 2];
+  const next = steps[step.number];
+  const pager = `<nav class="pager" aria-label="Steps">
+    ${prev ? `<a class="pager__prev" href="${base}${prev.href}"><span>Step ${prev.number}</span>${inline(prev.title)}</a>` : "<span></span>"}
+    ${
+      next
+        ? `<a class="pager__next" href="${base}${next.href}"><span>Step ${next.number}</span>${inline(next.title)}</a>`
+        : `<a class="pager__next" href="${base}docs/"><span>Next</span>The reference</a>`
+    }
+  </nav>`;
+  const body = `<main class="tour" data-step="${step.slug}">
+  ${rail}
+  <div class="tour-main">
+    <div class="tour-cols">
+      <article class="tour-lesson prose">
+        <p class="eyebrow">Step ${step.number} · ${step.section}</p>
+        <h1>${inline(step.title)}</h1>
+        ${prose.parse(step.lesson)}
+        ${turn}
+        ${refs}
+      </article>
+      <div class="tour-example">${example}</div>
+    </div>
+    ${pager}
+  </div>
+</main>`;
+  return pageHTML({
+    title: `${step.title} · The Evie tour`,
+    description: "Learn Evie in twelve short steps, each with a program you can change and run.",
+    active: "tour",
+    entry: "tour.ts",
+    body,
+  });
+}
+
+rmSync(join(site, "tour"), { recursive: true, force: true });
+for (const step of steps) write(`${step.href}index.html`, tourPage(step));
 
 // ---------------------------------------------------------------- examples
 
@@ -229,6 +350,8 @@ const fill = (html) =>
   html
     .replaceAll("{{base}}", base)
     .replaceAll("{{repo}}", repoURL)
+    .replaceAll("{{steps}}", String(steps.length))
+    .replace(/<script type="text\/plain" ((?:id|class)="[^"]+") data-sample="([^"]+)"><\/script>/g, (_, attr, name) => `<script type="text/plain" ${attr}>\n${plainScript(readFileSync(join(site, "src/samples", name), "utf8").replaceAll("\r\n", "\n").trimEnd())}\n</script>`)
     .replace(/<pre class="code" data-sample="([^"]+)"><\/pre>/g, (_, name) => `<pre class="code"><code>${sample(name)}</code></pre>`);
 
 write(
@@ -252,6 +375,6 @@ write(
   }),
 );
 
-write("public/favicon.svg", mark.replace('class="mark"', 'xmlns="http://www.w3.org/2000/svg"').replace("<circle", '<circle fill="#c96442"').replace("<path", '<path fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"'));
+write("public/favicon.svg", mark.replace('class="mark"', 'xmlns="http://www.w3.org/2000/svg"').replace("<circle", '<circle fill="#b23c0b"').replace("<path", '<path fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"'));
 
-console.log(`wrote the home page, the playground, ${sections.length + 1} guide pages and ${examples.length} examples (base ${base})`);
+console.log(`wrote the home page, the playground, ${steps.length} tour steps, ${sections.length + 1} reference pages and ${examples.length} examples (base ${base})`);

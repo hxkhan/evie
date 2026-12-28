@@ -1,0 +1,14 @@
+package main imports("io", "time")
+
+fn fetch(name, ms) {
+    time.wait(ms)
+    return `{name} ready after {ms}ms`
+}
+
+fn main() {
+    users := go fetch("users", 120)
+    orders := go fetch("orders", 80)
+    for line in await.all(users, orders) {
+        io.println(line)
+    }
+}

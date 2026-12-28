@@ -82,6 +82,21 @@ for (const ex of examples) {
   });
 }
 
+// every step of the tour runs: its program fails only where the step says it
+// should, and its solution never does
+const tour = JSON.parse(await readFile(join(here, "..", "src", "generated", "tour.json"), "utf8"));
+for (const step of tour) {
+  cases.push({ name: `tour ${step.slug}`, code: step.code, check: (r) => Boolean(r.error) === step.expectError });
+  if (step.solution) cases.push({ name: `tour ${step.slug}, solution`, code: step.solution, check: (r) => !r.error });
+}
+// what the steps on shared state claim to print
+const tourOutput = { shared: "1000\n", atomic: "500\n" };
+const tourSolved = { shared: "500 ", atomic: "1000\n" };
+for (const step of tour) {
+  if (tourOutput[step.slug]) cases.push({ name: `tour ${step.slug} prints what the lesson says`, code: step.code, check: (r) => r.out === tourOutput[step.slug] });
+  if (tourSolved[step.slug]) cases.push({ name: `tour ${step.slug}, solution prints what the lesson says`, code: step.solution, check: (r) => r.out.startsWith(tourSolved[step.slug]) });
+}
+
 let failed = 0;
 for (const c of cases) {
   const r = await run(c.code, c);

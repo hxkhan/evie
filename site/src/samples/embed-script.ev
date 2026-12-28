@@ -1,0 +1,5 @@
+package main imports("api")
+
+fn compute(n) {
+    return api.double(n) + 1
+}

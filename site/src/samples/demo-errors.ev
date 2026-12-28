@@ -1,0 +1,6 @@
+package main imports("io")
+
+fn main() {
+    name := "Ada"
+    io.pritnln(`hello {name}`)   // a typo, on purpose
+}

@@ -1,0 +1,7 @@
+package main imports("io")
+
+fn main() {
+    total := 10
+    total = total + 5      // try: var total := 10
+    io.println(total)
+}

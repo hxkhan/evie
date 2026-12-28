@@ -73,28 +73,46 @@ cases.push({ name: `the reference's ${programs.length} complete programs run in 
 
 let failed = 0;
 
-// every call on the collection methods page gives a result, and every value
-// there can be drawn
-const lab = await import("../src/reference/collections.mjs");
-for (const kind of lab.kinds) {
-  const bad = [];
-  if ((await lab.parts(run, kind)) === null) bad.push("the picture");
-  for (const group of kind.groups) {
-    for (const [call] of group.rows) {
-      const a = await lab.answer(run, kind, call);
-      if (a.error) bad.push(`${call}: ${a.error}`);
+// every call in the reference's live tables gives a result, or fails where
+// it is meant to, and every value drawn there can be drawn
+const lab = await import("../src/reference/lab.mjs");
+const pages = {};
+for (const file of ["operators", "collections", "stdlib"]) {
+  pages[file] = (await import(`../src/reference/${file}.mjs`)).default;
+  for (const table of pages[file].tables) {
+    const bad = [];
+    for (const [i, v] of table.vars.entries()) {
+      if (v.view && (await lab.parts(run, table, i)) === null) bad.push(`the picture of ${v.name}`);
     }
+    for (const group of table.groups) {
+      for (const [call, , options] of group.rows) {
+        const a = await lab.answer(run, table, call);
+        if (Boolean(a.error) !== Boolean(options?.fails)) bad.push(`${call}: ${a.error ?? "was meant to fail"}`);
+      }
+    }
+    if (bad.length > 0) failed++;
+    console.log(`${bad.length ? "FAIL" : "ok  "} reference table ${table.id}`, bad.join("; "));
   }
-  if (bad.length > 0) failed++;
-  console.log(`${bad.length ? "FAIL" : "ok  "} reference ${kind.title}`, bad.join("; "));
 }
 {
-  const [arr] = lab.kinds;
-  const push = await lab.answer(run, arr, "arr.push(9)");
-  const wrong = await lab.answer(run, arr, "arr.nope()");
-  const ok = push.after === "[3, 1, 4, 1, 5, 9]" && (await lab.answer(run, arr, "arr.len()")).after === null && typeof wrong.error === "string";
-  if (!ok) failed++;
-  console.log(`${ok ? "ok  " : "FAIL"} a call that changes the value shows what it became, and a wrong one its error`);
+  const [arr, obj, str] = pages.collections.tables;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const checks = [
+    ["a call that changes a value shows what it became", async () => (await lab.answer(run, arr, "arr.push(9)")).after[0]?.value === "[3, 1, 4, 1, 5, 9]"],
+    ["a call that changes nothing says nothing more", async () => (await lab.answer(run, arr, "arr.len()")).after.length === 0],
+    ["a wrong call shows its error", async () => typeof (await lab.answer(run, arr, "arr.nope()")).error === "string"],
+    ["an expression that starts with an operator changes nothing", async () => (await lab.answer(run, pages.operators.tables[0], "-a")).after.length === 0],
+    ["a slice marks the positions it takes", async () => same(await lab.marks(run, arr, "arr.slice(-2)"), [3, 4])],
+    ["a function marks the elements it accepts", async () => same(await lab.marks(run, arr, "arr.filter(fn(x) => x > 1)"), [0, 2, 4])],
+    ["a search marks every place the text is", async () => same(await lab.marks(run, str, 's.count("l")'), [4, 5])],
+    ["an object marks the entry asked about", async () => same(await lab.marks(run, obj, 'obj.remove("age")'), ["age"])],
+    ["a call that cannot be read marks nothing", async () => same(await lab.marks(run, arr, "arr.sort().slice(1)"), [])],
+  ];
+  for (const [name, check] of checks) {
+    const ok = await check();
+    if (!ok) failed++;
+    console.log(`${ok ? "ok  " : "FAIL"} ${name}`);
+  }
 }
 
 for (const c of cases) {

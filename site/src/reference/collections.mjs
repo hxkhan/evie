@@ -1,20 +1,15 @@
-// The methods of the built-in collections, as the reference shows them: for
-// each kind a value the reader can change, and the calls to try on it. The
-// build runs every call to put its real result on the page, the page runs
-// them again as the reader edits, and the tests check that none of them fails.
-//
-// A row is [call, what it does]. A call that alters the value needs no mark:
-// the page compares the value before and after, and shows what it became.
-import { tokenize } from "../evie-syntax.js";
-
-export const kinds = [
+// The methods of the built-in collections: for each kind a value the reader
+// can change, drawn with its positions, and the calls to try on it. See
+// lab.mjs for what a table is made of.
+export default {
+  intro:
+    "Every call on this page is live. Change a value, or any call, and the results follow: they come from Evie itself, running in your browser. Point at a call to see which part of the value it works on.",
+  tables: [
   {
     id: "array-methods",
     title: "Array Methods",
     intro: "An array is an ordered list. Positions start at 0, and a negative one counts from the end.",
-    name: "arr",
-    value: "[3, 1, 4, 1, 5]",
-    view: "items",
+    vars: [{ name: "arr", value: "[3, 1, 4, 1, 5]", view: "items" }],
     groups: [
       {
         title: "Looking",
@@ -62,9 +57,7 @@ export const kinds = [
     id: "object-methods",
     title: "Object Methods",
     intro: "An object maps names to values, and remembers the order the names were added in.",
-    name: "obj",
-    value: '{ name: "John", age: 25 }',
-    view: "entries",
+    vars: [{ name: "obj", value: '{ name: "John", age: 25 }', view: "entries" }],
     groups: [
       {
         title: "Looking",
@@ -90,9 +83,7 @@ export const kinds = [
     id: "string-methods",
     title: "String Methods",
     intro: "A string never changes: every method gives a new one. Positions and lengths count characters, not bytes, so `é` is one.",
-    name: "s",
-    value: '"  Héllo, Evie!  "',
-    view: "chars",
+    vars: [{ name: "s", value: '"  Héllo, Evie!  "', view: "chars" }],
     groups: [
       {
         title: "Looking",
@@ -146,12 +137,7 @@ export const kinds = [
     title: "Buffer Methods",
     intro:
       "A buffer is a run of bytes that can change, for files and other binary data. `buffer()` also takes a size, an array of bytes or another buffer, and `fs.readFile` gives one.",
-    name: "buf",
-    value: 'buffer("hi")',
-    view: "bytes",
-    // a buffer has no literal to show, so it is shown as the text it holds
-    shown: "buf.string()",
-    wrap: ["buffer(", ")"],
+    vars: [{ name: "buf", value: 'buffer("hi")', view: "bytes", shown: "buf.string()", wrap: ["buffer(", ")"] }],
     groups: [
       {
         title: "Looking",
@@ -171,98 +157,5 @@ export const kinds = [
       },
     ],
   },
-];
-
-// ---------------------------------------------------------------- answers
-
-// run is how a program is run: it resolves to { error?, result?, out }, the
-// way evie.wasm reports it, in the build, on the page and in the tests alike.
-
-const declare = (kind, value) => `${kind.name} := ${value}\n`;
-const shown = (kind) => kind.shown ?? kind.name;
-// what a value looks like, taken from the one-element array it was put in so
-// that a string keeps its quotes
-const inside = (result) => result.slice(1, -1).replace(/^<buffer 0x[0-9a-f]+>$/, "a buffer");
-const firstLine = (error) => error.split("\n")[0].replace(/^error(\[[^\]]*\])?: /, "");
-
-// before is the value as it stands, or the error in it
-export async function before(run, kind, value = kind.value) {
-  const r = await run(`${declare(kind, value)}[${shown(kind)}\n]`);
-  return r.error ? { error: firstLine(r.error) } : { value: r.result };
-}
-
-// answer is what a call does to the value: what it gives (null for a
-// statement, which gives nothing), what the value became if it changed, or
-// the error it raised
-export async function answer(run, kind, call, value = kind.value, start) {
-  if (call.trim() === "") return { gives: null, after: null };
-  start ??= await before(run, kind, value);
-  if (start.error) return { error: start.error };
-  const d = declare(kind, value);
-  let gives = null;
-  const wrapped = await run(`${d}[${call}\n]`);
-  if (wrapped.error) {
-    // a statement is no element of an array; anything else fails here too
-    const raw = await run(`${d}${call}`);
-    if (raw.error) return { error: firstLine(raw.error) };
-  } else gives = inside(wrapped.result);
-  const end = await run(`${d}${call}\n[${shown(kind)}\n]`);
-  const after = !end.error && end.result !== start.value ? inside(end.result) : null;
-  return { gives, after };
-}
-
-// parts is the value taken apart for its picture: an array's elements, an
-// object's entries, a string's characters or a buffer's bytes
-export async function parts(run, kind, value = kind.value) {
-  const d = declare(kind, value);
-  const n = kind.name;
-  const program = {
-    items: `${d}io.print(json.encode(${n}.map(fn(x) => string(x))))`,
-    entries: `${d}io.print(json.encode(${n}.keys().map(fn(k) => [k, string(${n}[k])])))`,
-    chars: `${d}io.print(json.encode(${n}.chars()))`,
-    bytes: `${d}var bytes := []\nfor b in ${n} {\n    bytes.push(string(b))\n}\nio.print(json.encode(bytes))`,
-  }[kind.view];
-  const r = await run(program);
-  if (r.error) return null;
-  try {
-    return JSON.parse(r.out);
-  } catch {
-    return null;
-  }
-}
-
-// ---------------------------------------------------------------- markup
-
-export const escapeHTML = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-
-export const highlight = (code) =>
-  tokenize(code)
-    .map(([text, type]) => (type ? `<span class="t-${type}">${escapeHTML(text)}</span>` : escapeHTML(text)))
-    .join("");
-
-const wrapped = (kind, value) => (kind.wrap ? `${kind.wrap[0]}${value}${kind.wrap[1]}` : value);
-
-// answerHTML is what a row shows for its call
-export function answerHTML(kind, a) {
-  if (a.error) return `<span class="lab__error">${escapeHTML(a.error)}</span>`;
-  const gives = a.gives === null ? "" : a.gives === "a buffer" ? `<span class="lab__quiet">a buffer</span>` : `<code>${highlight(a.gives)}</code>`;
-  const after = a.after === null ? "" : `<span class="lab__after"><span>${kind.name} is now</span> <code>${highlight(wrapped(kind, a.after))}</code></span>`;
-  // a call that gives back the value it changed says so once
-  if (a.after !== null && a.gives === a.after) return after;
-  return gives + after || `<span class="lab__quiet">gives nothing</span>`;
-}
-
-const maxCells = 32;
-
-// pictureHTML draws the value: its parts in boxes, numbered from both ends
-export function pictureHTML(kind, list) {
-  if (list === null) return `<span class="lab__error">This is not ${kind.view === "entries" ? "an object" : kind.view === "items" ? "an array" : kind.view === "chars" ? "a string" : "a buffer"} that can be shown.</span>`;
-  if (list.length === 0) return `<span class="lab__quiet">empty</span>`;
-  if (kind.view === "entries") {
-    return `<ul class="lab__entries">${list.map(([k, v]) => `<li><span>${escapeHTML(k)}</span><span>${escapeHTML(v)}</span></li>`).join("")}</ul>`;
-  }
-  const cell = (text, i) =>
-    `<li><span class="lab__at">${i}</span><span class="lab__cell${text === " " ? " lab__cell--space" : ""}">${text === " " ? "␣" : escapeHTML(text)}</span><span class="lab__at">${i - list.length}</span></li>`;
-  const more = list.length > maxCells ? `<li class="lab__more">and ${list.length - maxCells} more</li>` : "";
-  return `<ol class="lab__cells">${list.slice(0, maxCells).map(cell).join("")}${more}</ol>`;
-}
+  ],
+};

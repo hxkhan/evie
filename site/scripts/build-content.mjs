@@ -193,37 +193,52 @@ function docsPage({ key, title, eyebrow, html, subs, prev, next, source }) {
 }
 
 // A page of the reference that is written for the site takes the place of
-// its section of docs/syntax.md. The collection methods are tables of calls
-// the reader can edit, each with the result it really gives.
+// its section of docs/syntax.md. These are tables of calls the reader can
+// edit (src/reference/lab.mjs), each with the result it really gives.
+const lab = await import("../src/reference/lab.mjs");
 const field = (code, label) =>
   `<span class="lab__field"><pre aria-hidden="true"><code>${lab.highlight(code)}</code></pre><input value="${escapeHTML(code)}" aria-label="${label}" spellcheck="false" autocapitalize="off" autocomplete="off"></span>`;
 
-async function collectionsPage() {
-  let html = `<p>Every call on this page is live. Change a value, or any call, and the results follow: they come from Evie itself, running in your browser.</p>\n`;
-  for (const kind of lab.kinds) {
-    const start = await lab.before(run, kind);
-    html += `<h3 id="${kind.id}"><a class="anchor" href="#${kind.id}" aria-hidden="true">#</a>${kind.title}</h3>
-<p>${inline(kind.intro)}</p>
-<section class="lab" data-kind="${kind.id}">
-  <div class="lab__subject">
-    <label><code>${kind.name} :=</code>${field(kind.value, `The value of ${kind.name}`)}</label>
-    <button class="lab__reset" type="button" hidden>Reset</button>
-  </div>
-  <div class="lab__picture" aria-live="polite">${lab.pictureHTML(kind, await lab.parts(run, kind))}</div>\n`;
-    for (const group of kind.groups) {
-      html += `  <h4>${group.title}</h4>\n${group.note ? `  <p class="lab__note">${inline(group.note)}</p>\n` : ""}`;
-      for (const [call, what] of group.rows) {
-        const a = await lab.answer(run, kind, call, kind.value, start);
-        if (a.error) throw new Error(`the reference's ${call} fails: ${a.error}`);
-        html += `  <div class="lab__row" data-call="${escapeHTML(call)}">${field(call, "A call to try")}<span class="lab__gives" aria-live="polite">${lab.answerHTML(kind, a)}</span><p class="lab__what">${inline(what)}</p></div>\n`;
+async function labPage(file) {
+  const page = (await import(`../src/reference/${file}.mjs`)).default;
+  const text = markdown(`site/src/reference/${file}.mjs`);
+  let html = text.parse(page.intro);
+  for (const table of page.tables) {
+    html += `<h3 id="${table.id}"><a class="anchor" href="#${table.id}" aria-hidden="true">#</a>${inline(table.title)}</h3>\n${table.intro ? text.parse(table.intro) : ""}`;
+    if (table.groups.length === 0) continue;
+    const start = await lab.before(run, table);
+    if (start.error) throw new Error(`${file}: the values of ${table.id} fail: ${start.error}`);
+    if (table.setup) html += `<div class="code-block"><pre class="code"><code>${lab.highlight(table.setup)}</code></pre></div>\n`;
+    // the values stay in view while the reader works down the calls
+    html += `<section class="lab" data-table="${table.id}">\n${table.vars.length ? `<div class="lab__head">\n` : ""}`;
+    for (const [i, v] of table.vars.entries()) {
+      html += `  <div class="lab__subject"><label><code>${v.mutable ? "var " : ""}${v.name} :=</code>${field(v.value, `The value of ${v.name}`)}</label></div>\n`;
+      if (v.view) html += `  <div class="lab__picture" data-var="${i}" aria-live="polite">${lab.pictureHTML(v.view, await lab.parts(run, table, i))}</div>\n`;
+    }
+    if (table.vars.length) html += `</div>\n`;
+    for (const group of table.groups) {
+      if (group.title) html += `  <h4>${inline(group.title)}</h4>\n`;
+      if (group.note) html += `  <p class="lab__note">${inline(group.note)}</p>\n`;
+      for (const [call, what, options] of group.rows) {
+        const a = await lab.answer(run, table, call, undefined, start);
+        if (Boolean(a.error) !== Boolean(options?.fails)) throw new Error(`${file}: ${call} ${a.error ? `fails: ${a.error}` : "was meant to fail"}`);
+        html += `  <div class="lab__row" data-call="${escapeHTML(call)}"${options?.fresh ? " data-fresh" : ""}>${field(call, "A call to try")}<span class="lab__gives" aria-live="polite">${lab.answerHTML(a)}</span>${what ? `<p class="lab__what">${inline(what)}</p>` : ""}</div>\n`;
       }
     }
-    html += `</section>\n`;
+    html += `  <button class="lab__reset" type="button" hidden>Reset</button>\n</section>\n`;
   }
-  return html;
+  return { html, source: `site/src/reference/${file}.mjs`, subs: page.tables.map((t) => ({ title: t.title, id: t.id })) };
 }
-const lab = await import("../src/reference/collections.mjs");
-const written = { "built-in-collection-methods": { html: await collectionsPage(), source: "site/src/reference/collections.mjs" } };
+const written = {
+  operators: await labPage("operators"),
+  "built-in-collection-methods": await labPage("collections"),
+  "standard-library": await labPage("stdlib"),
+};
+for (const s of sections) {
+  if (!written[s.slug]) continue;
+  s.subs = written[s.slug].subs;
+}
+if (Object.keys(written).some((slug) => !sections.some((s) => s.slug === slug))) throw new Error("a written page has no section of docs/syntax.md to take the place of");
 
 const md = markdown("docs/syntax.md");
 const overviewHTML =

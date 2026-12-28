@@ -13,10 +13,11 @@ drifts from the code:
   that runs in place; the build finds those by running each block through
   `evie.wasm`, so it needs `npm run wasm` first;
 - a page of the reference can be written for the site instead, and then takes
-  the place of its section of `docs/syntax.md`. The first is the collection
-  methods: tables of calls the reader can edit, defined in
-  [`src/reference/collections.mjs`](src/reference/collections.mjs). The build
-  puts each call's real result on the page, and the tests run every call;
+  the place of its section of `docs/syntax.md`. Operators, the collection
+  methods and the standard library are such pages: tables of calls the reader
+  can edit, described in [`src/reference/lab.mjs`](src/reference/lab.mjs) with
+  one data file each beside it. The build puts each call's real result on the
+  page, and the tests run every call;
 - the playground's examples are the programs in [`src/samples/`](src/samples),
   listed with their titles in [`scripts/build-content.mjs`](scripts/build-content.mjs);
 - the playground runs Evie compiled to WebAssembly ([`wasm/main.go`](wasm/main.go))

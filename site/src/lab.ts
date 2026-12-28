@@ -2,7 +2,10 @@
 // on it, each answered by Evie as they type. The page arrives with every
 // answer already in it, put there by the build, so this only has work to do
 // once something is edited.
-import { answer, answerHTML, before, escapeHTML, highlight, kinds, parts, pictureHTML } from "./reference/collections.mjs";
+import collections from "./reference/collections.mjs";
+import { answer, answerHTML, before, escapeHTML, highlight, marks, parts, pictureHTML } from "./reference/lab.mjs";
+import operators from "./reference/operators.mjs";
+import stdlib from "./reference/stdlib.mjs";
 
 type Result = { error?: string; result?: string; out: string };
 
@@ -66,6 +69,10 @@ function run(code: string): Promise<Result> {
 
 // ---------------------------------------------------------------- tables
 
+type Var = { name: string; value: string; view?: string };
+type Table = { id: string; vars: Var[] };
+const tables: Table[] = [operators, collections, stdlib].flatMap((page) => page.tables);
+
 // keeps a field's coloured text in step with what is typed in it
 function field(el: HTMLElement, changed: (value: string) => void) {
   const input = el.querySelector("input")!;
@@ -91,41 +98,57 @@ function field(el: HTMLElement, changed: (value: string) => void) {
 }
 
 for (const section of document.querySelectorAll<HTMLElement>(".lab")) {
-  const kind = kinds.find((k) => k.id === section.dataset.kind);
-  if (!kind) continue;
-  const picture = section.querySelector<HTMLElement>(".lab__picture")!;
+  const table = tables.find((t) => t.id === section.dataset.table);
+  if (!table) continue;
   const reset = section.querySelector<HTMLButtonElement>(".lab__reset")!;
-  let round = 0; // answers from an earlier value are dropped
+  const pictures = [...section.querySelectorAll<HTMLElement>(".lab__picture")];
+  let round = 0; // answers from earlier values are dropped
 
+  const values = () => subjects.map((s) => s.input.value);
   const edited = () =>
-    subject.input.value !== kind.value || rows.some((row) => row.field.input.value !== row.el.dataset.call);
+    subjects.some((s, i) => s.input.value !== table.vars[i].value) || rows.some((row) => row.field.input.value !== row.el.dataset.call);
 
   async function askRow(row: (typeof rows)[number], start?: Awaited<ReturnType<typeof before>>) {
     const mine = ++row.asked;
-    const value = subject.input.value;
     row.el.classList.add("is-pending");
-    const a = await answer(run, kind!, row.field.input.value, value, start);
+    const a = await answer(run, table!, row.field.input.value, values(), start);
     if (mine !== row.asked) return;
-    row.gives.innerHTML = answerHTML(kind!, a);
+    row.gives.innerHTML = answerHTML(a);
     row.el.classList.remove("is-pending");
   }
 
   async function askAll() {
     const mine = ++round;
-    const value = subject.input.value;
-    const start = await before(run, kind!, value);
+    const now = values();
+    const start = await before(run, table!, now);
     if (mine !== round) return;
-    picture.innerHTML = start.error ? `<span class="lab__error">${escapeHTML(start.error)}</span>` : pictureHTML(kind!, await parts(run, kind!, value));
+    for (const picture of pictures) {
+      const i = Number(picture.dataset.var);
+      picture.innerHTML = start.error ? `<span class="lab__error">${escapeHTML(start.error)}</span>` : pictureHTML(table!.vars[i].view, await parts(run, table!, i, now));
+    }
     for (const row of rows) {
       if (mine !== round) return;
       await askRow(row, start);
     }
   }
 
-  const subject = field(section.querySelector<HTMLElement>(".lab__subject .lab__field")!, () => {
-    reset.hidden = !edited();
-    askAll();
-  });
+  // pointing at a call, or typing in it, lights up the parts of the value
+  // it works on
+  let lit = 0;
+  async function light(row: (typeof rows)[number] | null) {
+    const mine = ++lit;
+    const which = row ? await marks(run, table!, row.field.input.value, values()) : [];
+    if (mine !== lit) return;
+    const wanted = new Set(which.map(String));
+    for (const part of pictures[0]?.querySelectorAll<HTMLElement>("[data-at]") ?? []) part.classList.toggle("is-marked", wanted.has(part.dataset.at!));
+  }
+
+  const subjects = [...section.querySelectorAll<HTMLElement>(".lab__subject .lab__field")].map((el) =>
+    field(el, () => {
+      reset.hidden = !edited();
+      askAll();
+    }),
+  );
   const rows = [...section.querySelectorAll<HTMLElement>(".lab__row")].map((el) => {
     const row = {
       el,
@@ -134,17 +157,34 @@ for (const section of document.querySelectorAll<HTMLElement>(".lab")) {
       field: field(el.querySelector<HTMLElement>(".lab__field")!, () => {
         reset.hidden = !edited();
         askRow(row);
+        if (el.matches(":hover, :focus-within")) light(row);
       }),
     };
+    if (table.vars[0]?.view) {
+      el.addEventListener("pointerenter", () => light(row));
+      el.addEventListener("focusin", () => light(row));
+      el.addEventListener("pointerleave", () => light(rows.find((r) => r.el.matches(":focus-within")) ?? null));
+      el.addEventListener("focusout", () => light(null));
+    }
     return row;
   });
 
   reset.addEventListener("click", () => {
-    subject.set(kind.value);
+    subjects.forEach((s, i) => s.set(table.vars[i].value));
     for (const row of rows) row.field.set(row.el.dataset.call ?? "");
     reset.hidden = true;
     askAll();
   });
+
+  // an answer that differs every time, such as the time, is asked for anew:
+  // the one on the page is from when the site was built
+  const fresh = rows.filter((row) => row.el.dataset.fresh !== undefined);
+  if (fresh.length > 0) {
+    const again = () => fresh.forEach((row) => askRow(row));
+    if ("requestIdleCallback" in window) requestIdleCallback(again);
+    else setTimeout(again, 300);
+  }
   // have Evie loaded by the time the reader has typed something
   section.addEventListener("focusin", () => worker || start(), { once: true });
+  section.addEventListener("pointerenter", () => worker || start(), { once: true });
 }

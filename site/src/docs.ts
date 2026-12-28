@@ -25,6 +25,9 @@ if (examples.length > 0) {
   import("./live").then(({ mountLive }) => examples.forEach((example) => mountLive(example)));
 }
 
+// a page of live tables fetches what runs them
+if (document.querySelector(".lab")) import("./lab");
+
 const links = new Map<string, HTMLAnchorElement>();
 for (const a of document.querySelectorAll<HTMLAnchorElement>(".toc a")) {
   links.set(decodeURIComponent(a.hash.slice(1)), a);

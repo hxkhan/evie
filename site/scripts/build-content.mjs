@@ -62,8 +62,8 @@ function resolveLink(href, from) {
 // unless it does. The rest are fragments, which stay as they are.
 const fences = (text) => [...text.matchAll(/^```(\w*)\n([\s\S]*?)^```$/gm)].map((m) => ({ lang: m[1], code: m[2].trimEnd() }));
 const runnable = new Set();
+let run;
 {
-  let run;
   try {
     ({ run } = await import("./wasm.mjs"));
   } catch (err) {
@@ -192,6 +192,39 @@ function docsPage({ key, title, eyebrow, html, subs, prev, next, source }) {
   });
 }
 
+// A page of the reference that is written for the site takes the place of
+// its section of docs/syntax.md. The collection methods are tables of calls
+// the reader can edit, each with the result it really gives.
+const field = (code, label) =>
+  `<span class="lab__field"><pre aria-hidden="true"><code>${lab.highlight(code)}</code></pre><input value="${escapeHTML(code)}" aria-label="${label}" spellcheck="false" autocapitalize="off" autocomplete="off"></span>`;
+
+async function collectionsPage() {
+  let html = `<p>Every call on this page is live. Change a value, or any call, and the results follow: they come from Evie itself, running in your browser.</p>\n`;
+  for (const kind of lab.kinds) {
+    const start = await lab.before(run, kind);
+    html += `<h3 id="${kind.id}"><a class="anchor" href="#${kind.id}" aria-hidden="true">#</a>${kind.title}</h3>
+<p>${inline(kind.intro)}</p>
+<section class="lab" data-kind="${kind.id}">
+  <div class="lab__subject">
+    <label><code>${kind.name} :=</code>${field(kind.value, `The value of ${kind.name}`)}</label>
+    <button class="lab__reset" type="button" hidden>Reset</button>
+  </div>
+  <div class="lab__picture" aria-live="polite">${lab.pictureHTML(kind, await lab.parts(run, kind))}</div>\n`;
+    for (const group of kind.groups) {
+      html += `  <h4>${group.title}</h4>\n${group.note ? `  <p class="lab__note">${inline(group.note)}</p>\n` : ""}`;
+      for (const [call, what] of group.rows) {
+        const a = await lab.answer(run, kind, call, kind.value, start);
+        if (a.error) throw new Error(`the reference's ${call} fails: ${a.error}`);
+        html += `  <div class="lab__row" data-call="${escapeHTML(call)}">${field(call, "A call to try")}<span class="lab__gives" aria-live="polite">${lab.answerHTML(kind, a)}</span><p class="lab__what">${inline(what)}</p></div>\n`;
+      }
+    }
+    html += `</section>\n`;
+  }
+  return html;
+}
+const lab = await import("../src/reference/collections.mjs");
+const written = { "built-in-collection-methods": { html: await collectionsPage(), source: "site/src/reference/collections.mjs" } };
+
 const md = markdown("docs/syntax.md");
 const overviewHTML =
   md.parse(intro) +
@@ -221,11 +254,11 @@ sections.forEach((s, i) => {
       key: s.slug,
       title: inline(s.title),
       eyebrow: `Reference · ${s.number} of ${sections.length}`,
-      html: md.parse(s.md),
+      html: written[s.slug]?.html ?? md.parse(s.md),
       subs: s.subs,
       prev,
       next,
-      source: "docs/syntax.md",
+      source: written[s.slug]?.source ?? "docs/syntax.md",
     }),
   );
 });

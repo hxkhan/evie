@@ -12,6 +12,11 @@ drifts from the code:
   A block of it that runs by itself and prints something becomes an example
   that runs in place; the build finds those by running each block through
   `evie.wasm`, so it needs `npm run wasm` first;
+- a page of the reference can be written for the site instead, and then takes
+  the place of its section of `docs/syntax.md`. The first is the collection
+  methods: tables of calls the reader can edit, defined in
+  [`src/reference/collections.mjs`](src/reference/collections.mjs). The build
+  puts each call's real result on the page, and the tests run every call;
 - the playground's examples are the programs in [`src/samples/`](src/samples),
   listed with their titles in [`scripts/build-content.mjs`](scripts/build-content.mjs);
 - the playground runs Evie compiled to WebAssembly ([`wasm/main.go`](wasm/main.go))
@@ -55,6 +60,7 @@ phone's width. `SHOTS=<dir>` also saves screenshots.
 | `src/styles.css` | the whole design: tokens for light and dark, then each page |
 | `src/play.ts` | the playground: editor, worker, output, sharing |
 | `src/live.ts`, `src/runner.ts` | a runnable example (editor, Run, output), and the worker the examples of a page share |
+| `src/lab.ts` | the reference's live tables: re-runs a call as the reader edits it |
 | `src/tour.ts`, `src/main.ts` | the tour's tasks and progress, and the home page's tabbed example |
 | `src/assist.ts` | the editor's errors, completion and hover |
 | `public/evie-worker.js` | the worker that loads and runs Evie |

@@ -72,6 +72,31 @@ const programs = [...syntax.matchAll(/^```\w*\n([\s\S]*?)^```$/gm)].map((m) => m
 cases.push({ name: `the reference's ${programs.length} complete programs run in place`, code: "1", check: () => programs.length >= 3 && programs.every((code) => reference.includes(code)) });
 
 let failed = 0;
+
+// every call on the collection methods page gives a result, and every value
+// there can be drawn
+const lab = await import("../src/reference/collections.mjs");
+for (const kind of lab.kinds) {
+  const bad = [];
+  if ((await lab.parts(run, kind)) === null) bad.push("the picture");
+  for (const group of kind.groups) {
+    for (const [call] of group.rows) {
+      const a = await lab.answer(run, kind, call);
+      if (a.error) bad.push(`${call}: ${a.error}`);
+    }
+  }
+  if (bad.length > 0) failed++;
+  console.log(`${bad.length ? "FAIL" : "ok  "} reference ${kind.title}`, bad.join("; "));
+}
+{
+  const [arr] = lab.kinds;
+  const push = await lab.answer(run, arr, "arr.push(9)");
+  const wrong = await lab.answer(run, arr, "arr.nope()");
+  const ok = push.after === "[3, 1, 4, 1, 5, 9]" && (await lab.answer(run, arr, "arr.len()")).after === null && typeof wrong.error === "string";
+  if (!ok) failed++;
+  console.log(`${ok ? "ok  " : "FAIL"} a call that changes the value shows what it became, and a wrong one its error`);
+}
+
 for (const c of cases) {
   const r = await run(c.code, c);
   const ok = c.check(r);

@@ -440,7 +440,7 @@ const fill = (html) =>
 write(
   "index.html",
   pageHTML({
-    title: "Evie: a small, fast scripting language for Go",
+    title: "Evie: a small, elegant scripting language for Go",
     description: "Evie is a dynamically typed scripting language in pure Go, with immutable bindings, awaitable tasks, classes and easy embedding.",
     active: "",
     entry: "main.ts",

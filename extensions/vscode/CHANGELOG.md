@@ -4,6 +4,12 @@ All notable changes to the "evie" extension will be documented in this file.
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [1.2.0]
+
+- First release on the Visual Studio Marketplace.
+- Added `atomic` blocks: the keyword is highlighted, and the analysis checks them.
+- The analysis is the one of Evie v0.2.0.
+
 ## [1.1.0]
 
 - Added a language server: errors as you type, go to definition, find all references, hover, completion and an outline.

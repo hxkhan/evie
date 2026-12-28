@@ -62,7 +62,7 @@ jobs:
         run: xvfb-run -a npm run test:vscode
 
       - name: Package
-        run: npx vsce package --no-dependencies -o evie.vsix
+        run: npx vsce package --no-dependencies -o evie.vsix --baseContentUrl https://github.com/hxkhan/evie/blob/main/extensions/vscode --baseImagesUrl https://github.com/hxkhan/evie/raw/main/extensions/vscode
 
       - uses: actions/upload-artifact@v7
         with:

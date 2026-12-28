@@ -1,14 +1,26 @@
 {
-  "name": "evie",
-  "displayName": "Evie",
+  "name": "evie-lang",
+  "displayName": "Evie Programming Language",
   "description": "Evie language support: errors as you type, quick fixes, go to definition, references, rename, hover, signature help, completion, outline and a Run button",
   "publisher": "hxkhan",
   "license": "Apache-2.0",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/hxkhan/evie"
+    "url": "https://github.com/hxkhan/evie",
+    "directory": "extensions/vscode"
   },
+  "homepage": "https://hxkhan.github.io/evie/",
+  "bugs": {
+    "url": "https://github.com/hxkhan/evie/issues"
+  },
+  "keywords": [
+    "evie",
+    "ev",
+    "language server",
+    "scripting",
+    "go"
+  ],
   "engines": {
     "vscode": "^1.94.0"
   },
@@ -104,7 +116,7 @@
     "build": "node scripts/build.mjs",
     "test": "node scripts/test-server.mjs",
     "test:vscode": "node scripts/test-vscode.mjs",
-    "package": "npm run build && vsce package --no-dependencies"
+    "package": "npm run build && vsce package --no-dependencies --baseContentUrl https://github.com/hxkhan/evie/blob/main/extensions/vscode --baseImagesUrl https://github.com/hxkhan/evie/raw/main/extensions/vscode"
   },
   "dependencies": {
     "vscode-languageclient": "^11.0.1",

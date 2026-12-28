@@ -20,13 +20,13 @@
   --error-soft: #fbe9e7;
   --ok: #256b3a;
 
-  /* where a program's output goes: a dark terminal in both themes */
-  --term-bg: #14171a;
-  --term-ink: #f4f5f1;
-  --term-muted: #b9bdb4;
-  --term-line: #2c3236;
-  --term-error: #ffb49a;
-  --term-ok: #b5d99c;
+  /* where a program's output goes: part of the page, a shade under the code */
+  --term-bg: var(--paper-sunk);
+  --term-ink: var(--ink);
+  --term-muted: var(--muted);
+  --term-line: var(--line);
+  --term-error: var(--error);
+  --term-ok: var(--ok);
 
   --t-keyword: #b23c0b;
   --t-atom: #b23c0b;
@@ -61,7 +61,6 @@
     --error: #f08a80; --error-soft: #3a2220; --ok: #8cc78f;
     --t-keyword: #ec8f6b; --t-atom: #ec8f6b; --t-string: #a8c98a; --t-number: #d1a3df; --t-comment: #7f796e;
     --t-function: #8dbbe6; --t-type: #e4bf73; --t-builtin: #b9a3e6; --t-property: #e6e1d6; --t-operator: #b3aa9a; --t-punctuation: #8f887a;
-    --term-bg: #141312; --term-ink: #ece8df; --term-muted: #a39d91; --term-line: #34322d; --term-error: #f3a48c; --term-ok: #a8c98a;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.25);
     color-scheme: dark;
   }
@@ -73,7 +72,6 @@
   --error: #f08a80; --error-soft: #3a2220; --ok: #8cc78f;
   --t-keyword: #ec8f6b; --t-atom: #ec8f6b; --t-string: #a8c98a; --t-number: #d1a3df; --t-comment: #7f796e;
   --t-function: #8dbbe6; --t-type: #e4bf73; --t-builtin: #b9a3e6; --t-property: #e6e1d6; --t-operator: #b3aa9a; --t-punctuation: #8f887a;
-  --term-bg: #141312; --term-ink: #ece8df; --term-muted: #a39d91; --term-line: #34322d; --term-error: #f3a48c; --term-ok: #a8c98a;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.25);
   color-scheme: dark;
 }
@@ -370,7 +368,7 @@ kbd { padding: 1px 5px; border: 1px solid var(--line-strong); border-bottom-widt
 .timeline__track { position: relative; height: 100%; }
 .timeline__track i { position: absolute; top: 50%; display: block; }
 .timeline__life { height: 2px; margin-top: -1px; background: var(--term-line); }
-.timeline__run { height: 12px; margin-top: -6px; min-width: 2px; border-radius: 2px; background: var(--term-ink); }
+.timeline__run { height: 12px; margin-top: -6px; min-width: 2px; border-radius: 2px; background: var(--accent); }
 .timeline__lane:first-of-type .timeline__run { background: var(--term-muted); }
 .timeline__axis { display: flex; justify-content: space-between; margin: 4px 0 0 calc(7.5em + 10px); padding-top: 4px; border-top: 1px solid var(--term-line); }
 .prose .timeline__note, .timeline__note { margin: 8px 0 0; font: 0.75rem/1.45 var(--font-body); color: var(--term-muted); }

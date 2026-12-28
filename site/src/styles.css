@@ -363,6 +363,18 @@ kbd { padding: 1px 5px; border: 1px solid var(--line-strong); border-bottom-widt
   .live--split .live__editor { min-height: 19em; }
 }
 
+.timeline { padding: 12px 18px 14px; border-top: 1px solid var(--term-line); font: 0.75rem/1.4 var(--font-mono); color: var(--term-muted); }
+.timeline__title { margin-bottom: 8px; font: 600 0.72rem var(--font-body); letter-spacing: 0.1em; text-transform: uppercase; }
+.timeline__lane { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); align-items: center; gap: 10px; height: 22px; }
+.timeline__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--term-ink); }
+.timeline__track { position: relative; height: 100%; }
+.timeline__track i { position: absolute; top: 50%; display: block; }
+.timeline__life { height: 2px; margin-top: -1px; background: var(--term-line); }
+.timeline__run { height: 12px; margin-top: -6px; min-width: 2px; border-radius: 2px; background: var(--term-ink); }
+.timeline__lane:first-of-type .timeline__run { background: var(--term-muted); }
+.timeline__axis { display: flex; justify-content: space-between; margin: 4px 0 0 calc(7.5em + 10px); padding-top: 4px; border-top: 1px solid var(--term-line); }
+.prose .timeline__note, .timeline__note { margin: 8px 0 0; font: 0.75rem/1.45 var(--font-body); color: var(--term-muted); }
+
 /* ---------------------------------------------------------------- live tables */
 
 .lab { margin: 18px 0 8px; border: 1px solid var(--line-strong); border-radius: calc(var(--radius) + 4px); background: var(--surface); overflow: clip; }

@@ -15,6 +15,7 @@ import { drawSelection, EditorView, keymap, lineNumbers } from "@codemirror/view
 import { assist } from "./assist";
 import { evieLanguage } from "./editor";
 import { type Done, type Run, run, stop, warm } from "./runner";
+import { timeline } from "./timeline";
 
 const maxOutput = 100_000;
 
@@ -106,6 +107,7 @@ export function mountLive(root: HTMLElement): Live {
   function start() {
     if (running) stop(); // reports to the old run before this one clears the output
     outputPane.hidden = false;
+    outputPane.querySelector(".timeline")?.remove();
     output.replaceChildren();
     outNode = null;
     written = 0;
@@ -125,6 +127,8 @@ export function mountLive(root: HTMLElement): Live {
         if (msg.result !== undefined) line("result", msg.result);
         if (msg.error) line("error", msg.error.trimEnd());
         if (!msg.error && msg.result === undefined && written === 0) line("meta", "The program printed nothing.");
+        const drawn = msg.tasks ? timeline(msg.tasks, msg.tasksCut === true) : null;
+        if (drawn) outputPane.append(drawn);
         finish(`Output · ${formatMs(msg.ms)}`);
         live.onDone?.(msg);
       },

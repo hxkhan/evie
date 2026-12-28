@@ -142,14 +142,16 @@ func run(code string, stdin *string) {
 		defer running.CompareAndSwap(t, nil)
 		in = t
 	}
+	start := time.Now()
+	steps := &taskSteps{start: start}
 	eng := evie.New(evie.Options{
 		Stdin:  in,
 		Stdout: out,
 		FS:     fsys,
+		OnTask: steps.add,
 	})
 	defer eng.Close()
 
-	start := time.Now()
 	var val vm.Value
 	var hasVal bool
 	var err error
@@ -167,12 +169,45 @@ func run(code string, stdin *string) {
 	out.flush()
 
 	msg := map[string]any{"type": "done", "ms": float64(elapsed.Microseconds()) / 1000}
+	if steps.started > 0 {
+		// only a program that started tasks has anything to show
+		msg["tasks"] = steps.list
+		msg["tasksCut"] = steps.cut
+	}
 	if err != nil {
 		msg["error"] = evie.Format(err, false)
 	} else if hasVal && !val.IsNil() {
 		msg["result"] = val.String()
 	}
 	js.Global().Call("postMessage", msg)
+}
+
+// taskSteps records what the tasks of a run did and when, for the page to
+// draw who ran when. A step is [kind, task, milliseconds since the start] and,
+// for a task being started, the task that started it and the function it runs.
+type taskSteps struct {
+	mu      sync.Mutex
+	start   time.Time
+	list    []any
+	started int
+	cut     bool // there were more steps than are kept
+}
+
+const maxTaskSteps = 6000
+
+func (s *taskSteps) add(e vm.TaskEvent) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.list) >= maxTaskSteps {
+		s.cut = true
+		return
+	}
+	step := []any{int(e.Kind), e.Task, float64(time.Since(s.start).Microseconds()) / 1000}
+	if e.Kind == vm.TaskStarted {
+		s.started++
+		step = append(step, e.Parent, e.Name)
+	}
+	s.list = append(s.list, step)
 }
 
 // stream batches what a program prints and posts it to the page every few

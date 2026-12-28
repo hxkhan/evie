@@ -2,7 +2,10 @@
 // one program at a time. A program that is still running when another starts
 // is stopped first, by ending its worker and starting a fresh one.
 
-export type Done = { ms: number; result?: string; error?: string };
+import type { Step } from "./timeline";
+
+// tasks are the steps of the run's tasks, when it started any
+export type Done = { ms: number; result?: string; error?: string; tasks?: Step[]; tasksCut?: boolean };
 export type Run = {
   out(text: string): void;
   done(msg: Done): void;

@@ -19,6 +19,16 @@ const cases = [
     typed: ["Ada"],
     check: (r) => r.out === "name? hi Ada\nnil\n" && r.reads === 2,
   },
+  {
+    name: "a run that starts tasks reports their steps",
+    code: 'package main imports("time")\nfn nap(ms) { time.wait(ms) }\nfn main() {\n  await.all(go nap(5), go nap(1))\n}',
+    // both are started by main as nap, and the shorter one ends first
+    check: (r) => {
+      const of = (kind) => r.tasks.filter((s) => s[0] === kind);
+      return of(0).length === 2 && of(0).every((s) => s[3] === 0 && s[4] === "nap") && of(3).map((s) => s[1]).join() === "2,1";
+    },
+  },
+  { name: "a run without tasks reports none", code: "1 + 1", check: (r) => r.tasks === undefined },
   { name: "error", code: "x := 1 +", check: (r) => typeof r.error === "string" && r.error.includes("error") },
   { name: "sleep", code: 'package main imports("time", "io")\nfn main() {\n  t := go time.sleep(20)\n  await t\n  io.println("woke")\n}', check: (r) => r.out === "woke\n" },
   { name: "fs", code: 'fs.readText("hello.txt").trim()', check: (r) => (r.result ?? "").includes("Hello from") },

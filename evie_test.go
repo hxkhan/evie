@@ -2,9 +2,11 @@ package evie_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -914,7 +916,11 @@ func TestTaskTurns(t *testing.T) {
 		t.Fatalf("tasks ran in order %s", got)
 	}
 
-	// a yield lets every waiting task run before the yielder continues
+	// a yield lets every task already waiting run before the yielder continues:
+	// b and c are in line when a yields, and c when b does, so each starts
+	// before any worker's second round. Past that the order is not fixed: a
+	// worker that yielded joins the line again when its goroutine gets to,
+	// which can be after one that yielded later.
 	interleaved := run(t, `
 	package main imports("time")
 	var log := []
@@ -929,8 +935,25 @@ func TestTaskTurns(t *testing.T) {
 		return log
 	}
 	`)
-	if got := interleaved.String(); got != `["a", "b", "c", "aa", "bb", "cc", "aaa", "bbb", "ccc"]` {
+	got := interleaved.String()
+	var log []string
+	if err := json.Unmarshal([]byte(got), &log); err != nil {
+		t.Fatalf("log %s: %v", got, err)
+	}
+	if len(log) != 9 || !slices.Equal(log[:3], []string{"a", "b", "c"}) {
 		t.Fatalf("yields interleaved as %s", got)
+	}
+	for _, name := range []string{"a", "b", "c"} {
+		// each worker's own rounds stay in order
+		var rounds []string
+		for _, entry := range log {
+			if strings.HasPrefix(entry, name) {
+				rounds = append(rounds, entry)
+			}
+		}
+		if want := []string{name, name + name, name + name + name}; !slices.Equal(rounds, want) {
+			t.Fatalf("worker %s ran %v in %s", name, rounds, got)
+		}
 	}
 }
 

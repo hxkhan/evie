@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/hxkhan/evie"
 	"github.com/hxkhan/evie/vm"
@@ -949,7 +950,7 @@ func TestTaskErrorsAreCopiedForEachAwait(t *testing.T) {
 // makes share its keys until one changes, and big objects switch to an index
 func TestObjectLayout(t *testing.T) {
 	val := run(t, `package main
-	fn make() => {x: 1, y: 2, x: 3}
+	fn make() => {x: 3, y: 2}
 	fn main() {
 		a := make()
 		b := make()
@@ -1684,5 +1685,70 @@ func TestFixedShapeClassesAndBodyFields(t *testing.T) {
 	}
 	if m, ok := v.ToGo().(map[string]any); !ok || m["__class"] != "Item" || m["name"] != "Go" || m["kind"] != "book" || m["qty"] != float64(3) || len(m) != 4 {
 		t.Fatalf("ToGo = %#v", v.ToGo())
+	}
+}
+
+// a value nested far deeper than the Go stack could follow is still displayed:
+// past a depth it shows as [...], as a value that holds itself does
+func TestDisplayOfDeeplyNestedValue(t *testing.T) {
+	for name, code := range map[string]string{
+		"array": `var a := []
+			var i := 0
+			while i < 2000000 { a = [a]; i += 1 }
+			return string(a).len()`,
+		"object": `var a := {}
+			var i := 0
+			while i < 2000000 { a = {k: a}; i += 1 }
+			return string(a).len()`,
+		"instance": `var n := nil
+			var i := 0
+			while i < 2000000 { n = Node(n); i += 1 }
+			return string(n).len()`,
+	} {
+		val := run(t, "package main\nclass Node(next) {}\nfn main() {\n"+code+"\n}")
+		if n, ok := val.AsFloat64(); !ok || n < 1000 || n > 100000 {
+			t.Errorf("%s: the display is %v characters long", name, val)
+		}
+	}
+	// what is not that deep is written out in full
+	val := run(t, `package main
+	fn main() {
+		var a := [1]
+		var i := 0
+		while i < 500 { a = [a]; i += 1 }
+		return string(a).contains("[1]")
+	}`)
+	if val.String() != "true" {
+		t.Errorf("a value 500 deep was cut short")
+	}
+}
+
+// a task that awaits itself could never finish, nor be stopped while it waits
+func TestTaskAwaitingItselfIsAnError(t *testing.T) {
+	for name, wait := range map[string]string{
+		"await":         "await t",
+		"await.timeout": "await.timeout(t, 30)",
+		"await.all":     "await.all(t)",
+	} {
+		done := make(chan struct{})
+		var val vm.Value
+		var err error
+		go func() {
+			defer close(done)
+			val, err = runCode(`package main imports("time")
+			var t := nil
+			fn main() {
+				t = go fn() { time.wait(1); return await t }()
+				return string(catch(` + wait + `))
+			}`)
+		}()
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("%s: the program never finished", name)
+		}
+		if err != nil || !strings.Contains(val.String(), "a task cannot await itself") {
+			t.Errorf("%s: got %v, %v", name, val, err)
+		}
 	}
 }

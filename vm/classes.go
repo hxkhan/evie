@@ -245,7 +245,7 @@ func (ci *classInstance) writeTo(builder *strings.Builder, seen map[unsafe.Point
 		return
 	}
 	ptr := unsafe.Pointer(ci)
-	if seen[ptr] {
+	if seen[ptr] || len(seen) >= maxDisplayDepth {
 		builder.WriteString(ci.InstanceOf.Name)
 		builder.WriteString("{...}")
 		return

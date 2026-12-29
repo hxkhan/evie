@@ -907,10 +907,20 @@ func (ps *parser) parseNamesList(main token.Token, what string) ([]string, []dia
 	var args []string
 	var positions []diag.Pos
 	isVariadic := false
+	// a name may be listed once: a second one would have no slot of its own
+	unique := func(name token.Token) {
+		for i, earlier := range args {
+			if earlier == name.Literal {
+				ps.fail(name.Pos, fmt.Sprintf("'%s' is already named in %s", name.Literal, what),
+					diag.Note{Source: ps.src, Pos: positions[i], Text: "it is first named here"})
+			}
+		}
+	}
 	ps.list(open, ")", what, func() {
 		if ps.consume("...") {
 			isVariadic = true
 			name := ps.name("a parameter name after '...'")
+			unique(name)
 			args, positions = append(args, name.Literal), append(positions, name.Pos)
 			if !ps.PeekToken().IsSimple(")") {
 				ps.expected("')' after the variadic parameter", open, "this '(' opens "+what)
@@ -918,6 +928,7 @@ func (ps *parser) parseNamesList(main token.Token, what string) ([]string, []dia
 			return
 		}
 		name := ps.name("a name")
+		unique(name)
 		args, positions = append(args, name.Literal), append(positions, name.Pos)
 	})
 	return args, positions, isVariadic
@@ -950,6 +961,12 @@ func (ps *parser) parseObject(main token.Token) ast.Node {
 		ps.last = key
 		if !ps.consume(":") {
 			ps.expected(fmt.Sprintf("':' after the field name '%s'", key.Literal), main, "in this object")
+		}
+		for _, earlier := range obj.Fields {
+			if earlier.Key == key.Literal {
+				ps.fail(key.Pos, fmt.Sprintf("the field '%s' is already in this object", key.Literal),
+					diag.Note{Source: ps.src, Pos: earlier.KeyPos, Text: "it is first given here"})
+			}
 		}
 		obj.Fields = append(obj.Fields, ast.ObjectField{Key: key.Literal, KeyPos: key.Pos, Value: ps.parse(0, true)})
 	})

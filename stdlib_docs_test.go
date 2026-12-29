@@ -47,7 +47,8 @@ func TestReferenceMatchesStdlib(t *testing.T) {
 	}
 	heading := regexp.MustCompile(`^\s*id: "([a-z]+)",$`)
 	ticked := regexp.MustCompile("`(?:[a-z]+\\.)?([A-Za-z0-9]+)")
-	units := strings.NewReplacer(`\n`, "\n", ". ", "\n").Replace(string(text))
+	// a checkout on Windows may end its lines with \r\n
+	units := strings.NewReplacer("\r\n", "\n", `\n`, "\n", ". ", "\n").Replace(string(text))
 
 	listed := map[string]map[string]bool{} // package -> members the page names
 	yields := map[string]map[string]bool{} // package -> members it says yield

@@ -17,13 +17,20 @@ func (arr *Array) String() string {
 	return builder.String()
 }
 
+// maxDisplayDepth is how many values deep a value is written out. Anything
+// further in shows as [...] or {...}, as a value that holds itself does: a
+// value nested millions deep would otherwise overflow the Go stack, which no
+// host can recover from. seen holds one entry for each value being written, so
+// its size is the depth.
+const maxDisplayDepth = 1000
+
 func (arr *Array) writeTo(builder *strings.Builder, seen map[unsafe.Pointer]bool) {
 	if arr == nil {
 		builder.WriteString("[]")
 		return
 	}
 	ptr := unsafe.Pointer(arr)
-	if seen[ptr] {
+	if seen[ptr] || len(seen) >= maxDisplayDepth {
 		builder.WriteString("[...]")
 		return
 	}

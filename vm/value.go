@@ -455,7 +455,7 @@ func (x Value) writeTo(builder *strings.Builder, seen map[unsafe.Pointer]bool, q
 		case kindObject:
 			obj := x.object()
 			ptr := x.pointer
-			if ptr != nil && seen[ptr] {
+			if ptr != nil && seen[ptr] || len(seen) >= maxDisplayDepth {
 				builder.WriteString("{...}")
 				return
 			}

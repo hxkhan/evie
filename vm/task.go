@@ -158,6 +158,11 @@ func (t *Task) await(fbr *fiber) (Value, exception) {
 	select {
 	case <-t.done:
 	default:
+		if t.stop != nil && t.stop == fbr.stop {
+			// every task has a stopper of its own, so this fiber runs the task
+			// it waits for, and nothing else could ever settle it
+			return Value{}, Errorf(KindError, "a task cannot await itself")
+		}
 		if fbr.running {
 			fbr.unlock()
 			defer fbr.lock()

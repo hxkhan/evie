@@ -99,9 +99,17 @@ START:
 		*dst = append(*dst, lex.simple("=", start))
 		return
 	case '+':
+		if lex.option('+', "++", "+") == "++" {
+			*dst = append(*dst, lex.simple("++", start))
+			return
+		}
 		*dst = append(*dst, lex.simple(lex.option('=', "+=", "+"), start))
 		return
 	case '-':
+		if lex.option('-', "--", "-") == "--" {
+			*dst = append(*dst, lex.simple("--", start))
+			return
+		}
 		*dst = append(*dst, lex.simple(lex.option('=', "-=", "-"), start))
 		return
 	case '*':

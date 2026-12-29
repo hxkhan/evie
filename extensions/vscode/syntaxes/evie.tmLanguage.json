@@ -328,7 +328,7 @@
 				{
 					"comment": "Assignment operators",
 					"name": "keyword.operator.assignment.evie",
-					"match": "(\\+=|-=|/=|\\*=|%=|:=|=)"
+					"match": "(\\+\\+|--|\\+=|-=|/=|\\*=|%=|:=|=)"
 				},
 				{
 					"comment": "Arithmetic operators",

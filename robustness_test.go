@@ -1024,7 +1024,7 @@ func TestLineBreakEndsCallsAndIndexes(t *testing.T) {
 		[1, 2].len()
 		f := fn(v) => v
 		y := f
-		(3)
+		(f)(3)
 		return [x, y(4), arr
 			.len()]
 	}`)
@@ -1209,7 +1209,7 @@ func TestCompilerAndGrammarEdgeCases(t *testing.T) {
 	// 6. Single-statement block in catch behaves identically with fast paths on and off
 	for _, noFast := range []bool{false, true} {
 		eng := evie.New(evie.Options{Debug: evie.Debug{NoFastPaths: noFast}})
-		v, err := eng.Eval("return [catch { 42 }, catch(42)]")
+		v, err := eng.Eval("return [catch { string(42) }, catch(42)]")
 		if err != nil {
 			t.Fatalf("NoFastPaths=%v: %v", noFast, err)
 		}
@@ -1750,5 +1750,56 @@ func TestTaskAwaitingItselfIsAnError(t *testing.T) {
 		if err != nil || !strings.Contains(val.String(), "a task cannot await itself") {
 			t.Errorf("%s: got %v, %v", name, val, err)
 		}
+	}
+}
+
+// x++ and x-- are statements that add or take away one, on anything that can
+// be assigned to
+func TestIncrementAndDecrementStatements(t *testing.T) {
+	val := run(t, `package main
+	class Counter(n) { fn bump() => this.n++ }
+	fn main() {
+		var i := 0
+		i++
+		i++
+		i--
+		o := {n: 5}
+		o.n--
+		a := [1, 2]
+		a[1]++
+		c := Counter(7)
+		c.bump()
+		var loops := 0
+		while loops < 1000 { loops++ }
+		var down := 3
+		while down > 0 { down-- }
+		// spaced out, the same characters are still arithmetic
+		sum := i + +i
+		diff := i - -i
+		return [i, o.n, a, c.n, loops, down, sum, diff]
+	}`)
+	if want := "[1, 4, [1, 3], 8, 1000, 0, 2, 2]"; val.String() != want {
+		t.Fatalf("got %s, want %s", val, want)
+	}
+}
+
+// a '+' or '-' that starts a line does not continue the line before, which is
+// a syntax error and not a silent sum; ending a line with the operator does
+func TestLineBreakEndsAdditionAndSubtraction(t *testing.T) {
+	if _, err := runCode("package main\nfn main() {\n\ty := 10\n\t-3\n\treturn y\n}"); err == nil || !strings.Contains(err.Error(), "this value is never used") {
+		t.Fatalf("a line starting with '-' continued the line before: %v", err)
+	}
+	val := run(t, `package main
+	fn main() {
+		x := 10
+		y := x + 1
+		z := x -
+			3
+		w := x
+			* 2
+		return [y, z, w]
+	}`)
+	if want := "[11, 7, 20]"; val.String() != want {
+		t.Fatalf("got %s, want %s", val, want)
 	}
 }

@@ -342,7 +342,7 @@ func ParseSource(src *diag.Source) (node ast.Node, err error) {
 			if ps.PeekToken().IsEOS() {
 				return *pack, nil
 			}
-			ps.statement(false, func() { pack.Code = append(pack.Code, ps.parse(0, false)) })
+			ps.statement(false, func() { pack.Code = append(pack.Code, ps.effect(ps.parse(0, false))) })
 		}
 	}
 
@@ -353,8 +353,75 @@ func ParseSource(src *diag.Source) (node ast.Node, err error) {
 		if ps.PeekToken().IsEOS() {
 			return cb, nil
 		}
-		ps.statement(false, func() { cb.Code = append(cb.Code, ps.parse(0, false)) })
+		ps.statement(false, func() {
+			node := ps.parse(0, false)
+			// the last statement of a snippet may be a value: it is what the snippet gives
+			if ps.more() {
+				ps.effect(node)
+			}
+			cb.Code = append(cb.Code, node)
+		})
 	}
+}
+
+// more reports whether anything but ';' is left of the source
+func (ps *parser) more() bool {
+	for ps.consume(";") {
+	}
+	return !ps.PeekToken().IsEOS()
+}
+
+// unused is the error for a statement that is only a value
+const unused = "this value is never used"
+
+// effect records an error when a statement is only a value, which nothing
+// uses: a name, a literal, arithmetic, a comparison or a read of a member.
+// Such a line is nearly always a slip: `x == 1` for `x = 1`, `save` for
+// `save()`, or the end of a line that was meant to continue the one above.
+func (ps *parser) effect(node ast.Node) ast.Node {
+	var hint string
+	switch node := node.(type) {
+	case ast.BinOp:
+		switch node.Operator {
+		case ast.EqOp:
+			hint = "to assign, write '=' in place of '=='"
+		case ast.AndOp, ast.OrOp:
+			hint = "to run something only when a condition holds, use an if"
+		}
+	case ast.Plus, ast.Neg:
+		hint = "to continue the line above, end that line with the operator"
+	case ast.Input[float64]:
+		if c := ps.charAt(node.Pos); c == '+' || c == '-' {
+			hint = "to continue the line above, end that line with the operator"
+		}
+	case ast.Ident, ast.FieldAccess:
+		hint = "to call it, add '()'"
+	case ast.Input[string], ast.Input[bool], ast.Input[struct{}], ast.Not, ast.Subscript, ast.Slice,
+		ast.Exists, ast.IsInstanceOf, ast.Object, ast.ArrayLiteral, ast.StringTemplate:
+	default:
+		return node
+	}
+	e := ps.report(node.Where(), unused)
+	e.Hint = hint
+	ps.record(e)
+	return node
+}
+
+// charAt is the character of the source at pos, or 0 when there is none
+func (ps *parser) charAt(pos diag.Pos) byte {
+	line := 1
+	for i := 0; i < len(ps.text); i++ {
+		if line == pos.Line {
+			if i += pos.Column - 1; i < len(ps.text) {
+				return ps.text[i]
+			}
+			return 0
+		}
+		if ps.text[i] == '\n' {
+			line++
+		}
+	}
+	return 0
 }
 
 // report builds a syntax error at a position
@@ -673,6 +740,15 @@ func (ps *parser) parseIdent(main token.Token, precedenceLevel int) ast.Node {
 		rhs := ps.parse(0, true)
 		return ast.MutableBinOp{Pos: left.Where().To(rhs.Where()), Operator: operator, Lhs: left, Rhs: rhs}
 	}
+	// `x++` and `x--` are statements that add or take away one
+	if next := ps.PeekToken(); !next.NewlineBefore && (next.IsSimple("++") || next.IsSimple("--")) {
+		ps.NextToken()
+		operator := ast.AddOp
+		if next.Literal == "--" {
+			operator = ast.SubOp
+		}
+		return ast.MutableBinOp{Pos: left.Where().To(next.Pos), Operator: operator, Lhs: left, Rhs: ast.Input[float64]{Pos: next.Pos, Value: 1}}
+	}
 
 	return left
 }
@@ -785,7 +861,7 @@ func (ps *parser) parseSwitch(main token.Token) ast.Node {
 			if next.IsEOS() {
 				ps.expected("'}'", open, "this '{' opens the switch")
 			}
-			ps.statement(true, func() { block.Code = append(block.Code, ps.parseNode(0, false)) })
+			ps.statement(true, func() { block.Code = append(block.Code, ps.effect(ps.parseNode(0, false))) })
 			ps.consume(";")
 		}
 		return block
@@ -837,7 +913,7 @@ func (ps *parser) parseBlock(open token.Token) ast.Node {
 		if ps.PeekToken().IsEOS() {
 			ps.expected("'}'", open, "this '{' is never closed")
 		}
-		ps.statement(true, func() { block.Code = append(block.Code, ps.parseNode(0, false)) })
+		ps.statement(true, func() { block.Code = append(block.Code, ps.effect(ps.parseNode(0, false))) })
 	}
 	return block
 }
@@ -1007,6 +1083,13 @@ func (ps *parser) mustBeValue(node ast.Node, assignOK bool) {
 			return
 		}
 		what, hint = "an assignment", "assign on a line of its own, then use the variable"
+		if step, ok := node.(ast.MutableBinOp); ok {
+			// the 1 of `x++` stands where its operator is
+			if c := ps.charAt(step.Rhs.Where()); c == '+' || c == '-' {
+				op := strings.Repeat(string(c), 2)
+				what, hint = "a '"+op+"' statement", "write the '"+op+"' on a line of its own, then use the variable"
+			}
+		}
 	case ast.Return:
 		what = "'return'"
 	case ast.Break:
@@ -1029,6 +1112,12 @@ func (ps *parser) mustBeValue(node ast.Node, assignOK bool) {
 	default:
 		return
 	}
+	// a value left unused inside the statement matters less than the statement
+	// itself standing where a value belongs, so only the latter is reported
+	at := node.Where()
+	ps.errs = slices.DeleteFunc(ps.errs, func(e *Error) bool {
+		return e.Message == unused && (e.Pos.Line > at.Line || e.Pos.Line == at.Line && e.Pos.Column >= at.Column)
+	})
 	err := ps.report(node.Where(), "expected a value, found "+what)
 	err.Label = "this has no value"
 	err.Hint = hint
@@ -1098,6 +1187,11 @@ func (ps *parser) parseNode(precedenceLevel int, asExpr bool) (node ast.Node) {
 			node = ast.Neg{Pos: main.Pos.To(operand.Where()), Value: operand}
 		}
 
+	case main.IsSimple("++"), main.IsSimple("--"):
+		e := ps.report(main.Pos, fmt.Sprintf("unexpected '%s'", main.Literal))
+		e.Hint = fmt.Sprintf("'%s' goes after the variable it changes, as in 'i%s'", main.Literal, main.Literal)
+		panic(e)
+
 	case main.IsSimple("!"):
 		ps.NextToken()
 		operand := ps.parse(unaryPrec, true)
@@ -1141,8 +1235,9 @@ func (ps *parser) parseInfixExpression(left ast.Node, precedenceLevel int) ast.N
 		next := ps.PeekToken()
 
 		// a '(' or '[' that starts a line starts a new statement; it neither calls
-		// nor indexes the expression on the line before
-		if next.NewlineBefore && (next.IsSimple("(") || next.IsSimple("[")) {
+		// nor indexes the expression on the line before. So does a '+' or '-',
+		// which is the sign of what follows and not arithmetic on the line before.
+		if next.NewlineBefore && (next.IsSimple("(") || next.IsSimple("[") || next.IsSimple("+") || next.IsSimple("-")) {
 			break
 		}
 

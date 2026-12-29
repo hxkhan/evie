@@ -116,3 +116,32 @@ io.println("done")
 - Multiple comma-separated values match if any value matches (`case 1, 2, 3:`).
 - `break` inside a case exits the switch immediately without breaking enclosing loops.
 - `case` blocks have their own lexical scopes, allowing local variable declarations.
+
+### Statements and Lines
+A statement ends where its line ends, and needs no `;`. A long expression goes on to the next line when the line ends with an operator, or the next one starts with a `.`:
+
+```evie
+names := ["ada", "grace", "linus"]
+
+total := 1 +
+    2 +
+    3
+shout := names
+    .map(fn(n) => n.upper())
+    .join(" ")
+
+io.println(total, shout)   // 6 ADA GRACE LINUS
+```
+
+A line that starts with `(`, `[`, `+` or `-` is a new statement and never carries on the line above.
+
+Every statement has to do something: declare, assign, call, or steer the program. One that is only a value is a syntax error, because it is nearly always a slip, such as `==` where `=` was meant or a call without its `()`:
+
+```evie error
+var ready := false
+ready == true   // meant: ready = true
+io.println(ready)
+```
+
+The last line of a snippet without `fn main` is the exception: its value is what the snippet gives.
+

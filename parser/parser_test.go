@@ -28,7 +28,38 @@ func TestParseErrors(t *testing.T) {
 		"fn main() { switch x { boom } }":      "expected 'case'",
 		"class":                                "source ends here",
 		"fn main() { `template {1 }":           "expected",
-		"fn main() { x.if }":                   "",
+		"fn main() { x.if() }":                 "",
+		// a statement that is only a value does nothing
+		"fn main() { x }":                      "this value is never used",
+		"fn main() { x.len }":                  "this value is never used",
+		"fn main() { x == 5 }":                 "this value is never used",
+		"fn main() { x + 1 }":                  "this value is never used",
+		"fn main() { ok && save() }":           "this value is never used",
+		"fn main() { r := total count }":       "this value is never used",
+		"fn main() { \"a\" \"b\" }":            "this value is never used",
+		"fn main() { [1, 2] }":                 "this value is never used",
+		"fn main() { return\n5 }":              "this value is never used",
+		"fn main() { r := x\n-y }":             "this value is never used",
+		"fn main() { r := x\n-1 }":             "this value is never used",
+		"fn main() { switch x { case 1: y } }": "this value is never used",
+		"package main\nx := 1\nx":              "this value is never used",
+		"x := 1; x; x":                         "this value is never used",
+		"fn main() { save(); catch(x); go f(); await t; fn() {}; x? }": "this value is never used",
+		"fn main() { save(); catch(save()); go f(); await t }":         "",
+		"fn main() { catch { save() }.message }":                       "this value is never used",
+		// the last statement of a snippet is the value it gives
+		"x := 2\nx * 2": "",
+		"1 + 1;":        "",
+		// x++ and x-- are statements
+		"fn main() { i++; o.n--; a[0]++ }": "",
+		"fn bump() => this.n++":            "",
+		"fn main() { r := i++ }":           "expected a value, found a '++' statement",
+		"fn main() { f(i--) }":             "expected a value, found a '--' statement",
+		"fn main() { r := 1 + i++ }":       "expected a value, found a '++' statement",
+		"fn main() { ++i }":                "unexpected '++'",
+		"fn main() { r := --i }":           "unexpected '--'",
+		"fn main() { x\n++\ny() }":         "this value is never used",
+		"fn main() { r := x++\ny }":        "expected a value, found a '++' statement",
 		// a statement where a value is needed
 		"fn main() { return var x := 1 }":                  "expected a value, found a declaration",
 		"fn main() { return x := 1 }":                      "expected a value, found a declaration",
@@ -290,5 +321,29 @@ func TestParseDoesNotAliasInput(t *testing.T) {
 	copy(buf, `HELLO := "WORLD"`)
 	if after := node.(interface{ String() string }).String(); after != before {
 		t.Fatalf("changing the input buffer changed the parsed program: %q became %q", before, after)
+	}
+}
+
+// the errors for the commonest slips say what was probably meant
+func TestParseErrorHints(t *testing.T) {
+	cases := map[string]string{
+		"fn main() { x.len }":        "to call it, add '()'",
+		"fn main() { x == 5 }":       "to assign, write '=' in place of '=='",
+		"fn main() { ok && save() }": "use an if",
+		"fn main() { r := x\n-y }":   "end that line with the operator",
+		"fn main() { r := x\n-1 }":   "end that line with the operator",
+		"fn main() { ++i }":          "'++' goes after the variable it changes",
+		"fn main() { r := i-- }":     "write the '--' on a line of its own",
+	}
+	for src, want := range cases {
+		_, err := parser.Parse([]byte(src))
+		var e *parser.Error
+		if !errors.As(err, &e) {
+			t.Errorf("%q: got %v, want a syntax error", src, err)
+			continue
+		}
+		if !strings.Contains(e.Hint, want) {
+			t.Errorf("%q: got the hint %q, want it to mention %q", src, e.Hint, want)
+		}
 	}
 }

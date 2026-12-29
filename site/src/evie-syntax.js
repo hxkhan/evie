@@ -150,7 +150,7 @@ export function token(stream, state) {
     if (/^[A-Z]/.test(w)) return "type";
     return null;
   }
-  if (stream.match(/^(:=|=>|==|!=|<=|>=|&&|\|\||\+=|-=|\*=|\/=|%=|\.\.\.|[-+*/%<>=!?:])/)) {
+  if (stream.match(/^(:=|=>|==|!=|<=|>=|&&|\|\||\+\+|--|\+=|-=|\*=|\/=|%=|\.\.\.|[-+*/%<>=!?:])/)) {
     state.prev = "op";
     return "operator";
   }

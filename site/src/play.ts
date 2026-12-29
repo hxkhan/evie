@@ -7,6 +7,7 @@ import { EditorState, Prec } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 import { assist } from "./assist";
 import { evieLanguage } from "./editor";
+import { crashed } from "./runner";
 import examples from "./generated/examples.json";
 
 type Example = { id: string; title: string; code: string };
@@ -292,7 +293,13 @@ function startWorker() {
         break;
     }
   };
-  worker.onerror = () => setStatus("Evie stopped unexpectedly", "error");
+  worker.onerror = () => {
+    if (!running) return setStatus("Evie stopped unexpectedly", "error");
+    // the interpreter gave out under the program: end the run and start afresh
+    worker?.terminate();
+    finish({ ms: 0, error: crashed });
+    startWorker();
+  };
 }
 
 // out is where a run's printed text and typed lines go, made on first use

@@ -5,6 +5,7 @@
 import collections from "./reference/collections.mjs";
 import { answer, answerHTML, before, escapeHTML, highlight, marks, parts, pictureHTML } from "./reference/lab.mjs";
 import operators from "./reference/operators.mjs";
+import { crashed } from "./runner";
 import stdlib from "./reference/stdlib.mjs";
 
 type Result = { error?: string; result?: string; out: string };
@@ -34,7 +35,13 @@ function start() {
       else if (msg.type === "read") w.postMessage({ type: "eof" });
       else if (msg.type === "done") settle?.({ error: msg.error, result: msg.result, out });
     };
-    w.onerror = () => reject(new Error("Evie stopped unexpectedly"));
+    w.onerror = () => {
+      reject(new Error("Evie stopped unexpectedly"));
+      if (worker !== w || !settle) return;
+      w.terminate();
+      worker = null;
+      settle({ error: crashed, out });
+    };
   });
   ready.catch(() => (worker = null));
 }

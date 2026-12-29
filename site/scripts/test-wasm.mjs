@@ -29,6 +29,11 @@ const cases = [
     },
   },
   { name: "a run without tasks reports none", code: "1 + 1", check: (r) => r.tasks === undefined },
+  {
+    name: "runaway recursion is an error a script can catch",
+    code: "fn f(n) => [f(n + 1)]\ne := catch(f(0))\nio.println(e.kind)",
+    check: (r) => r.out === "stackOverflow\n",
+  },
   { name: "error", code: "x := 1 +", check: (r) => typeof r.error === "string" && r.error.includes("error") },
   { name: "sleep", code: 'package main imports("time", "io")\nfn main() {\n  t := go time.sleep(20)\n  await t\n  io.println("woke")\n}', check: (r) => r.out === "woke\n" },
   { name: "fs", code: 'fs.readText("hello.txt").trim()', check: (r) => (r.result ?? "").includes("Hello from") },

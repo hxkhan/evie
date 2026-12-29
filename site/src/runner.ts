@@ -15,6 +15,9 @@ export type Run = {
 
 const url = `${import.meta.env.BASE_URL}evie-worker.js`;
 
+// what a run ends with when the interpreter itself gave out under it
+export const crashed = "error: Evie ran out of room and stopped; this is usually calls or values nested too deeply";
+
 let worker: Worker | null = null;
 let ready: Promise<void> | null = null;
 let current: Run | null = null;
@@ -47,7 +50,17 @@ function start() {
           break;
       }
     };
-    w.onerror = () => reject(new Error("Evie stopped unexpectedly"));
+    w.onerror = () => {
+      reject(new Error("Evie stopped unexpectedly"));
+      // a worker that fails while a program runs never reports it done
+      if (worker !== w || !current) return;
+      const run = current;
+      current = null;
+      w.terminate();
+      worker = null;
+      ready = null;
+      run.done({ ms: 0, error: crashed });
+    };
   });
   ready.catch(() => {
     const run = current;

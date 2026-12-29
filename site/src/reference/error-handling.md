@@ -83,7 +83,7 @@ The kind is how code tells failures apart, without depending on the wording of a
 | `"timeout"` | `await.timeout` that ran out of time |
 | `"cancelled"` | a task that was cancelled |
 | `"syntax"` | text that does not parse, for `json.decode` and `time.parse` |
-| `"stackOverflow"` | too many calls running at once, almost always recursion that never stops; the limit is 10,000 unless the host sets another |
+| `"stackOverflow"` | too many calls running at once, almost always recursion that never stops; the limit is 10,000 unless the host sets another, and these pages set 500 |
 | `"error"` | everything else, and errors made without a kind |
 
 Your own kinds work the same way:

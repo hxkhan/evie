@@ -123,6 +123,11 @@ func (t *terminal) send(line string, eof bool) {
 	}
 }
 
+// maxCallDepth is how many Evie calls may run at once in the browser. Plain
+// recursion overflows the stack of a worker past some 4,000 calls, and calls
+// inside deeply nested expressions past some 1,200.
+const maxCallDepth = 500
+
 // run evaluates code the way `evie -e` does: a program with a package header
 // runs its main, anything else runs in a session that shows its last value
 func run(code string, stdin *string) {
@@ -149,6 +154,10 @@ func run(code string, stdin *string) {
 		Stdout: out,
 		FS:     fsys,
 		OnTask: steps.add,
+		// A browser gives a worker far less stack than Go takes natively,
+		// and overflowing it ends the whole interpreter where the default
+		// limit of 10,000 would have raised an error a script can catch.
+		MaxCallDepth: maxCallDepth,
 	})
 	defer eng.Close()
 

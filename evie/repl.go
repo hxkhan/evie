@@ -199,6 +199,7 @@ func evalREPLChunk(
 	}
 
 	if err != nil {
+		exitIfAsked(err)
 		fmt.Fprint(errOut, evie.Format(err, cfg.colors))
 		return
 	}
@@ -277,6 +278,7 @@ func handleREPLCommand(eng *evie.Engine, sess *evie.Session, line string, out, e
 		}
 		val, hasVal, err := sess.LoadFile(filePath)
 		if err != nil {
+			exitIfAsked(err)
 			fmt.Fprint(errOut, evie.Format(err, colors))
 			return false, false
 		}

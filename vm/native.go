@@ -56,6 +56,17 @@ func (c Call) Context() context.Context {
 	return c.fbr.stop.ctx
 }
 
+// Stop ends all code of the calling instance that is running or waiting now,
+// as Instance.Interrupt does, but with cause as the cause of the error each
+// run ends with. Scripts cannot catch it. It returns cause for the native to
+// return, which stops the calling script right away.
+func (c Call) Stop(cause error) error {
+	if c.fbr.vm != nil {
+		c.fbr.vm.rt.stops.stopAll(cause)
+	}
+	return cause
+}
+
 // Async runs fn on its own goroutine tied to the calling instance's lifecycle
 // and cancellation context, returning a Task scripts can await. Engine.Close
 // waits for the task, task.cancel() or Interrupt() cancels ctx, and panics

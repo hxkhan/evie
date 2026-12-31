@@ -24,6 +24,7 @@ import (
 	"github.com/hxkhan/evie"
 	"github.com/hxkhan/evie/diag"
 	"github.com/hxkhan/evie/parser"
+	evos "github.com/hxkhan/evie/std/os"
 	"github.com/hxkhan/evie/vm"
 )
 
@@ -268,7 +269,17 @@ func stopOnInterrupt(eng *evie.Engine) {
 
 // report prints an error the way a compiler does and exits, with 130 for a
 // script stopped by Ctrl+C, as shells expect
+// exitIfAsked ends the process when err says a script called os.exit: it
+// chose its own exit code, and that is not an error to print
+func exitIfAsked(err error) {
+	var exit *evos.ExitError
+	if errors.As(err, &exit) {
+		os.Exit(exit.Code)
+	}
+}
+
 func report(err error) {
+	exitIfAsked(err)
 	info, statErr := os.Stderr.Stat()
 	colors := statErr == nil && info.Mode()&os.ModeCharDevice != 0 && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 	fmt.Fprint(os.Stderr, evie.Format(err, colors))

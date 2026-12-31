@@ -26,6 +26,7 @@ import (
 	"github.com/hxkhan/evie/std/io"
 	"github.com/hxkhan/evie/std/json"
 	"github.com/hxkhan/evie/std/math"
+	"github.com/hxkhan/evie/std/os"
 	"github.com/hxkhan/evie/std/time"
 	"github.com/hxkhan/evie/vm"
 )
@@ -37,6 +38,7 @@ var stdlib = map[string]func() *vm.Package{
 	"time": time.Construct,
 	"json": json.Construct,
 	"math": math.Construct,
+	"os":   os.Construct,
 }
 
 // IsStdlib reports whether name is a package of the standard library, such as io
@@ -55,7 +57,7 @@ type Options struct {
 	Resolve  func(path string) (*vm.Package, error) // consulted last, for an import by name that no host, standard or loaded package answers; path imports never reach it
 	Root     string                                 // where an import that is not relative to its file, such as "lib/x", and a path import in Eval start from; the entry file's directory when empty
 	Prelude  *vm.Package                            // symbols visible to every script without an import
-	Args     []string                               // arguments passed to main when it accepts parameters
+	Args     []string                               // arguments passed to main when it accepts parameters, and the args of the os package
 	Stdin    goio.Reader                            // standard input for the io package; defaults to os.Stdin
 	Stdout   goio.Writer                            // standard output for the io package and echo; defaults to os.Stdout
 

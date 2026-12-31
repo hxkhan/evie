@@ -15,6 +15,7 @@ import (
 	"github.com/hxkhan/evie/parser"
 	"github.com/hxkhan/evie/std/fs"
 	"github.com/hxkhan/evie/std/io"
+	evos "github.com/hxkhan/evie/std/os"
 	"github.com/hxkhan/evie/vm"
 )
 
@@ -202,6 +203,13 @@ func (e *Engine) resolve(importPath string) (*vm.Package, error) {
 		case importPath == "fs" && e.opts.FS != nil:
 			// an engine confined to a file system reads only from it and writes nowhere
 			pkg = fs.ConstructFS(e.opts.FS)
+		case importPath == "os":
+			// an engine confined to a file system sees no environment variables
+			lookup := os.LookupEnv
+			if e.opts.FS != nil {
+				lookup = nil
+			}
+			pkg = evos.ConstructWith(e.opts.Args, lookup)
 		default:
 			pkg = constructor()
 		}

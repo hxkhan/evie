@@ -1,10 +1,11 @@
 // Package math is Evie's math package: constants, rounding, powers and
-// logarithms, trigonometry and random numbers.
+// logarithms, trigonometry, random numbers and random picks from arrays.
 package math
 
 import (
 	"math"
 	"math/rand/v2"
+	"slices"
 
 	"github.com/hxkhan/evie/vm"
 )
@@ -81,6 +82,25 @@ func Construct() *vm.Package {
 		}
 		return int(uint64(lo) + rand.Uint64N(span+1)), nil
 	}))
+	pkg.Func("pick", 1, func(c vm.Call) (vm.Value, error) {
+		arr, err := c.Array(0)
+		if err != nil {
+			return vm.Value{}, err
+		}
+		if len(arr.Data) == 0 {
+			return vm.Value{}, vm.Errorf(vm.KindValue, "pick: cannot pick from an empty array")
+		}
+		return arr.Data[rand.IntN(len(arr.Data))], nil
+	})
+	pkg.Func("shuffle", 1, func(c vm.Call) (vm.Value, error) {
+		arr, err := c.Array(0)
+		if err != nil {
+			return vm.Value{}, err
+		}
+		shuffled := slices.Clone(arr.Data)
+		rand.Shuffle(len(shuffled), func(i, j int) { shuffled[i], shuffled[j] = shuffled[j], shuffled[i] })
+		return vm.BoxArray(vm.NewArray(shuffled...)), nil
+	})
 	// what tools such as editors show for each member
 	pkg.Document("pi", "pi", "The ratio of a circle's circumference to its diameter.")
 	pkg.Document("e", "e", "Euler's number, the base of natural logarithms.")
@@ -119,6 +139,8 @@ func Construct() *vm.Package {
 	pkg.Document("isFinite", "isFinite(x)", "Whether x is neither infinite nor not a number.")
 	pkg.Document("random", "random()", "A random number in [0, 1).")
 	pkg.Document("randomInt", "randomInt(lo, hi)", "A random integer in [lo, hi].")
+	pkg.Document("pick", "pick(array)", "A random element of the array.")
+	pkg.Document("shuffle", "shuffle(array)", "A new array with the elements in a random order.")
 	return pkg
 }
 

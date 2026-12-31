@@ -74,6 +74,9 @@ export default {
           rows: [
             ["math.random()", "A number from 0 up to, but not reaching, 1.", { fresh: true }],
             ["math.randomInt(1, 6)", "A whole number in a range, both ends included.", { fresh: true }],
+            ['math.pick(["rock", "paper", "scissors"])', "One element of an array, any of them as likely as another.", { fresh: true }],
+            ["math.shuffle([1, 2, 3, 4, 5])", "A new array in a random order. The array it was given stays as it was.", { fresh: true }],
+            ["math.pick([])", "There is nothing to pick from an empty array.", { fails: true }],
           ],
         },
       ],
@@ -138,6 +141,23 @@ export default {
           rows: [
             ["time.hour", ""],
             ["time.format(t + 2 * time.day)", "Times and durations are numbers, so they add."],
+          ],
+        },
+      ],
+    },
+    {
+      id: "os",
+      title: "`os`",
+      intro:
+        "What the program was started with, and how it ends.\n\n| member | is |\n| :-- | :-- |\n| `args` | the arguments after the file name, as an array of strings |\n| `env(name)` | the value of an environment variable, or `nil` when it is not set |\n| `platform` | the name of the operating system, such as `\"linux\"`, `\"windows\"` or `\"darwin\"` |\n| `exit(code?)` | stops the program and all its tasks; the code is 0 when left out |\n\n`evie script.ev one two` gives `os.args` as `[\"one\", \"two\"]`. A `main` that takes parameters receives the same arguments.\n\n`os.exit` cannot be caught, and nothing after it runs. The `evie` command ends with the code, from 0 to 255, where 0 says all went well. A host that embeds Evie gets an error whose cause is an `*os.ExitError`, and its process carries on.\n\nAn engine that is confined to a file system with `Options.FS`, as the one on this page is, sees no environment variables.",
+      vars: [],
+      groups: [
+        {
+          rows: [
+            ["os.args", "This page starts its programs without arguments."],
+            ["os.args.len()", "How many there are."],
+            ['os.env("HOME")', "Not set here, so `nil`."],
+            ["os.platform", "Here `\"js\"`, since this page runs Evie in your browser."],
           ],
         },
       ],

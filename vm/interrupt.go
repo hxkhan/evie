@@ -157,12 +157,17 @@ func (s *stopper) failure() exception {
 // run normally. A native that is busy in Go finishes first; a blocking native
 // stops early only when it watches Call.Context.
 func (vm *Instance) Interrupt() {
-	st := &vm.rt.stops
+	vm.rt.stops.stopAll(ErrInterrupted)
+}
+
+// stopAll stops all code of the instance that is running or waiting now, with
+// cause as the cause of the error each run ends with
+func (st *stops) stopAll(cause error) {
 	st.mu.Lock()
 	old := st.current.Swap(st.newStopper(context.Background()))
-	old.cancel(ErrInterrupted)
+	old.cancel(cause)
 	for s := range st.scoped {
-		s.cancel(ErrInterrupted)
+		s.cancel(cause)
 	}
 	st.mu.Unlock()
 	st.signal.Add(1)

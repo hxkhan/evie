@@ -12,6 +12,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	goio "io"
 	"strings"
 	"sync"
@@ -23,6 +24,7 @@ import (
 	"github.com/hxkhan/evie"
 	"github.com/hxkhan/evie/diag"
 	"github.com/hxkhan/evie/parser"
+	evos "github.com/hxkhan/evie/std/os"
 	"github.com/hxkhan/evie/vm"
 )
 
@@ -182,6 +184,12 @@ func run(code string, stdin *string) {
 		// only a program that started tasks has anything to show
 		msg["tasks"] = steps.list
 		msg["tasksCut"] = steps.cut
+	}
+	// a script that ends itself with os.exit(0) finished without an error
+	var exit *evos.ExitError
+	if errors.As(err, &exit) && exit.Code == 0 {
+		err = nil
+		hasVal = false
 	}
 	if err != nil {
 		msg["error"] = evie.Format(err, false)

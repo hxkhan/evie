@@ -16,7 +16,7 @@ export const atoms = new Set(["nil", "true", "false"]);
 // the prelude's types and the standard packages
 export const builtins = new Set([
   "string", "number", "bool", "array", "object", "buffer", "task", "error",
-  "io", "fs", "math", "json", "time",
+  "io", "fs", "math", "json", "time", "os",
 ]);
 
 // Go, for the host code in the guide: its own words, and backticks are raw

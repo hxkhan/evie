@@ -461,6 +461,13 @@ func (fn *GoFunc) run(fbr *fiber, base int, pushed int) (Value, exception) {
 
 	fbr.popStack(pushed)
 	fbr.swapBase(prevBase)
+	if err != nil && fbr.stop != nil && fbr.signaled() {
+		// a native that fails once the run has to stop, as Call.Context and
+		// Call.Stop promise, stops the script here, where no catch holds it
+		if exc := fbr.stopped(); exc != nil {
+			return result, exc
+		}
+	}
 	return result, toException(err)
 }
 

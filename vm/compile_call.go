@@ -474,9 +474,20 @@ type memberSite struct {
 	c3            classMemberCache
 	cachedKind    uint64
 	cachedBuiltin *GoFunc
+	objectMethod  *GoFunc // set when the name is a method of every object
 }
 
 func (vm *Instance) newMemberSite(iFA ast.FieldAccess) *memberSite {
+	m := vm.memberSite(iFA)
+	if method, ok := typeObject.Fields[m.key.id]; ok {
+		if fn, ok := method.AsGoFunc(); ok && fn.isMethod {
+			m.objectMethod = fn
+		}
+	}
+	return m
+}
+
+func (vm *Instance) memberSite(iFA ast.FieldAccess) *memberSite {
 	return &memberSite{
 		key:  fieldKeyOf(iFA.Rhs),
 		name: iFA.Rhs,
@@ -543,6 +554,11 @@ func (m *memberSite) call(fbr *fiber, obj Value, arguments []instruction) (Value
 
 	if !isKnown(obj.pointer) && m.cachedBuiltin != nil && obj.scalar == m.cachedKind {
 		return m.cachedBuiltin.callMethod(fbr, m.site, obj, arguments)
+	}
+
+	// a method of every object, which a key of its name does not hide
+	if m.objectMethod != nil && !isKnown(obj.pointer) && obj.scalar == kindObject {
+		return m.objectMethod.callMethod(fbr, m.site, obj, arguments)
 	}
 
 	// builtin methods and object fields

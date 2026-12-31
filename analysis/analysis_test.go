@@ -506,6 +506,16 @@ func TestHints(t *testing.T) {
 		t.Errorf("got hints %q, want %q", hints, want)
 	}
 
+	// a key that a method of every object hides is pointed out
+	kw := analysis.NewWorkspace(fstest.MapFS{"k.ev": {Data: []byte("o := {len: 1, size: 2}\necho o\n")}})
+	hints = nil
+	for _, d := range kw.Update("k.ev")["k.ev"] {
+		hints = append(hints, d.Message)
+	}
+	if want := []string{`'len' is a method of every object, so this key is read as ["len"]`}; !slices.Equal(hints, want) {
+		t.Errorf("got hints %q, want %q", hints, want)
+	}
+
 	// a name that is not found, with a similar one, has a quick fix
 	for file, fix := range map[string]string{"s.ev": "value", "m.ev": "println"} {
 		d := w.Update(file)[file]

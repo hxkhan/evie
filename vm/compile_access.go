@@ -129,7 +129,19 @@ func (vm *Instance) emitIdentGet(node ast.Ident) instruction {
 
 // assignField sets field name of obj to the result of value, which is only
 // evaluated once obj is known to take the assignment
-func assignField(fbr *fiber, site site, obj Value, name string, index fields.ID, value instruction) (Value, exception) {
+// reservedKeyError is raised when a key named like a method of every object
+// is written with a dot, where reading it back would give the method
+func reservedKeyError(site site, name string) exception {
+	return errorAt(site, KindMember, "'%s' is a method of every object; write a key of that name as [\"%s\"]", name, name)
+}
+
+// isObjectMethod reports whether every object has a method of this name
+func isObjectMethod(index fields.ID) bool {
+	_, ok := typeObject.Fields[index]
+	return ok
+}
+
+func assignField(fbr *fiber, site site, obj Value, name string, index fields.ID, reserved bool, value instruction) (Value, exception) {
 	if pkg, ok := obj.AsPackage(); ok {
 		field, exists := pkg.globals[index]
 		if !exists || !field.IsPublic {
@@ -147,6 +159,9 @@ func assignField(fbr *fiber, site site, obj Value, name string, index fields.ID,
 	}
 
 	if m, ok := obj.AsObject(); ok {
+		if reserved {
+			return Value{}, reservedKeyError(site, name)
+		}
 		v, exc := value(fbr)
 		if exc != nil {
 			return v, exc
@@ -250,6 +265,7 @@ func (vm *Instance) emitFieldAssign(node ast.Assign, fa ast.FieldAccess) instruc
 		panic(vm.compileErrorAt(node, "cannot assign to 'super.%s'", fa.Rhs))
 	}
 
+	reserved := isObjectMethod(fields.Get(fa.Rhs))
 	switch lhs := vm.evaluate(fa.Lhs).(type) {
 	case local:
 		value := vm.compile(node.Value)
@@ -308,6 +324,9 @@ func (vm *Instance) emitFieldAssign(node ast.Assign, fa ast.FieldAccess) instruc
 			}
 
 			if obj, ok := target.AsObject(); ok {
+				if reserved {
+					return Value{}, reservedKeyError(site, fa.Rhs)
+				}
 				v, err := value(fbr)
 				if err != nil {
 					return v, err
@@ -348,7 +367,7 @@ func (vm *Instance) emitFieldAssign(node ast.Assign, fa ast.FieldAccess) instruc
 		value := vm.compile(node.Value)
 		index := fields.Get(fa.Rhs)
 		return func(fbr *fiber) (Value, exception) {
-			return assignField(fbr, site, *lhs.Value, fa.Rhs, index, value)
+			return assignField(fbr, site, *lhs.Value, fa.Rhs, index, reserved, value)
 		}
 	}
 
@@ -362,7 +381,7 @@ func (vm *Instance) emitFieldAssign(node ast.Assign, fa ast.FieldAccess) instruc
 		if exc != nil {
 			return obj, exc
 		}
-		return assignField(fbr, site, obj, fa.Rhs, index, value)
+		return assignField(fbr, site, obj, fa.Rhs, index, reserved, value)
 	}
 }
 
@@ -602,6 +621,8 @@ func (vm *Instance) emitFieldAccess(node ast.FieldAccess) instruction {
 	key := fieldKeyOf(node.Rhs)
 	keyData := unsafe.StringData(key.name)
 	index := key.id
+	// a method of every object wins over a key of its name
+	objectMethod, reserved := typeObject.Fields[index]
 
 	if ident, ok := node.Lhs.(ast.Ident); ok && ident.Name == "super" {
 		uclass, classLocal, dynamicClass, thisLocal := vm.resolveSuper(ident)
@@ -657,6 +678,9 @@ func (vm *Instance) emitFieldAccess(node ast.FieldAccess) instruction {
 			return func(fbr *fiber) (Value, exception) {
 				v := fbr.get(lhs)
 				if o, ok := v.AsObject(); ok {
+					if reserved {
+						return boxMethod(boundMethod{this: *v, fn: objectMethod}), nil
+					}
 					if i := hint; i < len(o.keys) && unsafe.StringData(o.keys[i]) == keyData && len(o.keys[i]) == len(key.name) {
 						return o.values[i], nil
 					}
@@ -721,6 +745,9 @@ func (vm *Instance) emitFieldAccess(node ast.FieldAccess) instruction {
 		}
 
 		if o, ok := lhs.AsObject(); ok {
+			if reserved {
+				return boxMethod(boundMethod{this: lhs, fn: objectMethod}), nil
+			}
 			if i := hint; i < len(o.keys) && unsafe.StringData(o.keys[i]) == keyData && len(o.keys[i]) == len(key.name) {
 				return o.values[i], nil
 			}
@@ -1307,6 +1334,7 @@ func (vm *Instance) emitCompoundFieldAssign(node ast.MutableBinOp, fa ast.FieldA
 	apply := vm.compoundOperator(node)
 	op := node.Operator
 	index := fields.Get(fa.Rhs)
+	reserved := isObjectMethod(index)
 
 	if lhs, ok := vm.evaluate(fa.Lhs).(local); ok {
 		rhs := vm.compile(node.Rhs)
@@ -1380,6 +1408,9 @@ func (vm *Instance) emitCompoundFieldAssign(node ast.MutableBinOp, fa ast.FieldA
 				})
 			}
 			if m, ok := obj.AsObject(); ok {
+				if reserved {
+					return Value{}, reservedKeyError(site, fa.Rhs)
+				}
 				current, exists := m.Get(fa.Rhs)
 				if !exists {
 					return Value{}, errorAt(site, KindMember, "undefined key '%s' in object", fa.Rhs)
@@ -1439,6 +1470,9 @@ func (vm *Instance) emitCompoundFieldAssign(node ast.MutableBinOp, fa ast.FieldA
 		}
 
 		if m, ok := obj.AsObject(); ok {
+			if reserved {
+				return Value{}, reservedKeyError(site, fa.Rhs)
+			}
 			current, exists := m.Get(fa.Rhs)
 			if !exists {
 				return Value{}, errorAt(site, KindMember, "undefined key '%s' in object", fa.Rhs)

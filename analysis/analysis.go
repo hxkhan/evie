@@ -218,6 +218,22 @@ func (s *snapshot) unused() {
 			})
 		}
 	}
+	// a key named like a method of every object is reached only by subscript
+	for file := range s.files {
+		ast.Inspect(s.tree(file), func(n ast.Node) bool {
+			if obj, ok := n.(ast.Object); ok {
+				for _, f := range obj.Fields {
+					if vm.IsObjectMethod(f.Key) {
+						s.diags[file] = append(s.diags[file], Diagnostic{
+							Range: toRange(s.source(file), f.KeyPos), Severity: SeverityHint, Source: "evie",
+							Message: fmt.Sprintf("'%s' is a method of every object, so this key is read as [\"%s\"]", f.Key, f.Key),
+						})
+					}
+				}
+			}
+			return true
+		})
+	}
 	for file, diags := range s.diags {
 		slices.SortFunc(diags, func(a, b Diagnostic) int {
 			if a.Range.Start.Line != b.Range.Start.Line {

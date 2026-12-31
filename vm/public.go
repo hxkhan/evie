@@ -241,3 +241,10 @@ func (x Value) ClassName() (string, bool) {
 	}
 	return "", false
 }
+
+// IsObjectMethod reports whether every object has a method of this name, such
+// as len or keys. Such a method wins over a key of the same name, which is
+// read and written with a subscript.
+func IsObjectMethod(name string) bool {
+	return isObjectMethod(fields.Get(name))
+}

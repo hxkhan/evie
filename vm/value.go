@@ -598,10 +598,13 @@ func (x Value) getField(k fieldKey) (field Value, ok bool) {
 		return x.boundMethod(typeTask, k.id)
 
 	case kindObject:
-		if value, exists := x.object().Get(k.name); exists {
-			return value, true
+		// a method of every object wins over a key of its name, so that
+		// o.keys() means the same for any object; the key is read as o["keys"]
+		if method, exists := x.boundMethod(typeObject, k.id); exists {
+			return method, true
 		}
-		return x.boundMethod(typeObject, k.id)
+		value, exists := x.object().Get(k.name)
+		return value, exists
 
 	case kindBuiltinType:
 		obj := (*builtinType)(x.pointer)
@@ -724,10 +727,11 @@ func (x Value) dotAccess(k fieldKey) (field Value) {
 	case kindTask:
 		return typeTask.Fields[k.id]
 	case kindObject:
-		if value, exists := x.object().Get(k.name); exists {
-			return value
+		if method, exists := typeObject.Fields[k.id]; exists {
+			return method
 		}
-		return typeObject.Fields[k.id]
+		value, _ := x.object().Get(k.name)
+		return value
 	case kindError:
 		return typeError.Fields[k.id]
 	case kindHost:

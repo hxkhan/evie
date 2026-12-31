@@ -1832,3 +1832,35 @@ func TestSmallLanguageFixes(t *testing.T) {
 		t.Fatalf("got  %s\nwant %s", val, want)
 	}
 }
+
+// a method of every object wins over a key of its name, so code that is handed
+// any object can rely on o.keys(); such a key is read and written by subscript
+func TestObjectMethodsWinOverKeys(t *testing.T) {
+	val := run(t, `package main imports("json")
+	class Bag(values, len) { fn total() => this.values.len() + this.len }
+	fn main() {
+		o := {len: 5, keys: 1, values: 2, has: 3, a: 1}
+		f := o.len
+		wrote := catch(fn() { o.len = 9 }()).message
+		added := catch(fn() { o.keys += 1 }()).message
+		w := {q: o}
+		deep := catch(fn() { w.q.clear = 1 }()).message
+		o["len"] = 9
+		o["len"] += 1
+		d := json.decode("{\"keys\": [1], \"delete\": true}")
+		b := Bag([1, 2], 10)
+		b.len += 1
+		h := {run: fn(x) => x * 2}
+		return [o.len(), f(), o.keys().len(), o.has("len"), o["len"], o.a, w.q.values().len(),
+			wrote, added, deep, d.keys(), d["keys"], d.delete("keys"), string(d),
+			b.total(), b.len, h.run(4)]
+	}`)
+	want := `[5, 5, 5, true, 10, 1, 5, ` +
+		`"'len' is a method of every object; write a key of that name as [\"len\"]", ` +
+		`"'keys' is a method of every object; write a key of that name as [\"keys\"]", ` +
+		`"'clear' is a method of every object; write a key of that name as [\"clear\"]", ` +
+		`["keys", "delete"], [1], [1], "{delete: true}", 13, 11, 8]`
+	if val.String() != want {
+		t.Fatalf("got  %s\nwant %s", val, want)
+	}
+}

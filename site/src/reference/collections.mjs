@@ -56,7 +56,8 @@ export default {
   {
     id: "object-methods",
     title: "Object Methods",
-    intro: "An object maps names to values, and remembers the order the names were added in.",
+    intro:
+      "An object maps names to values, and remembers the order the names were added in. Its methods are the same for every object: a key named like one of them, such as `len` or `keys`, does not hide the method, and is read and written with a subscript.",
     vars: [{ name: "obj", value: '{ name: "John", age: 25 }', view: "entries" }],
     groups: [
       {
@@ -75,6 +76,15 @@ export default {
           ['obj.email = "john@example.com"', "Adds an entry, or replaces one."],
           ['obj.remove("age")', "Takes an entry out and gives its value back. Also `delete`."],
           ["obj.clear()", "Takes every entry out."],
+        ],
+      },
+      {
+        title: "A key named like a method",
+        rows: [
+          ['obj["len"] = 3', "A subscript writes any name."],
+          ['{ len: 3, keys: 2 }["len"]', "And reads it."],
+          ["{ len: 3, keys: 2 }.len()", "The method still counts the entries."],
+          ["obj.len = 3", "With a dot, the name is the method, which cannot be replaced.", { fails: true }],
         ],
       },
     ],

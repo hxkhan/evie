@@ -11,13 +11,14 @@ import (
 	"github.com/hxkhan/evie/std/json"
 	"github.com/hxkhan/evie/std/math"
 	evos "github.com/hxkhan/evie/std/os"
+	"github.com/hxkhan/evie/std/regex"
 	"github.com/hxkhan/evie/std/time"
 	"github.com/hxkhan/evie/vm"
 )
 
 var stdPackages = map[string]*vm.Package{
 	"io": io.Construct(), "math": math.Construct(), "fs": fs.Construct(),
-	"time": time.Construct(), "json": json.Construct(), "os": evos.Construct(),
+	"time": time.Construct(), "json": json.Construct(), "os": evos.Construct(), "regex": regex.Construct(),
 }
 
 // every member of the standard library tells tools how to call it and what it does

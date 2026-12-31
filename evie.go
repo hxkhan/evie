@@ -27,18 +27,20 @@ import (
 	"github.com/hxkhan/evie/std/json"
 	"github.com/hxkhan/evie/std/math"
 	"github.com/hxkhan/evie/std/os"
+	"github.com/hxkhan/evie/std/regex"
 	"github.com/hxkhan/evie/std/time"
 	"github.com/hxkhan/evie/vm"
 )
 
 // stdlib constructs a standard library package on first import
 var stdlib = map[string]func() *vm.Package{
-	"io":   io.Construct,
-	"fs":   fs.Construct,
-	"time": time.Construct,
-	"json": json.Construct,
-	"math": math.Construct,
-	"os":   os.Construct,
+	"io":    io.Construct,
+	"fs":    fs.Construct,
+	"time":  time.Construct,
+	"json":  json.Construct,
+	"math":  math.Construct,
+	"os":    os.Construct,
+	"regex": regex.Construct,
 }
 
 // IsStdlib reports whether name is a package of the standard library, such as io

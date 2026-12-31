@@ -127,6 +127,11 @@ export function token(stream, state) {
     // the end of a template's interpolation resumes the template text
     return state.inTemplate > 0 && ch === "}" && state.braces[state.braces.length - 1] === "`" ? "string" : "punctuation";
   }
+  // a raw string, r"...": nothing inside it is an escape
+  if (!state.go && state.prev !== "." && stream.match(/^r"[^"]*"?/)) {
+    state.prev = "string";
+    return "string";
+  }
   if (stream.match(/^\d+(\.\d+)?([eE][+-]?\d+)?/)) {
     state.prev = "number";
     return "number";

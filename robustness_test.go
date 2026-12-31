@@ -1864,3 +1864,32 @@ func TestObjectMethodsWinOverKeys(t *testing.T) {
 		t.Fatalf("got  %s\nwant %s", val, want)
 	}
 }
+
+// a raw string is taken as written: no escape, no template, up to the next quote
+func TestRawStrings(t *testing.T) {
+	for expr, want := range map[string]string{
+		`r"\d+\n"`:                    `\d+\n`,
+		`r"\n".len()`:                 `2`,
+		`r"".len()`:                   `0`,
+		`r"a\".len()`:                 `2`,
+		"r\"{x} `y`\"":                "{x} `y`",
+		`r"C:\Users" + "\\" + r"ada"`: `C:\Users\ada`,
+		`r"a" == "a"`:                 `true`,
+		`r"x".toUpper()`:              `X`,
+		"`in {r\"\\w\"} a template`":  `in \w a template`,
+		`[r"\s", "b"]`:                `["\\s", "b"]`,
+		"r\"two\nlines\".len()":       `9`,
+	} {
+		got, err := runCode("return " + expr)
+		if err != nil {
+			t.Errorf("%s: %v", expr, err)
+		} else if got.String() != want {
+			t.Errorf("%s: got %s, want %s", expr, got, want)
+		}
+	}
+	// r is still an ordinary name
+	got, err := runCode("r := 4\nreturn r + r")
+	if err != nil || got.String() != "8" {
+		t.Errorf("got %v, %v; want 8", got, err)
+	}
+}

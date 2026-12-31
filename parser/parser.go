@@ -1179,6 +1179,9 @@ func (ps *parser) parseNode(precedenceLevel int, asExpr bool) (node ast.Node) {
 		text := tok.Pos
 		text.Column++ // the text starts after the opening quote
 		node = ast.Input[string]{Pos: tok.Pos, Value: ps.unescape(tok.Literal, text, "")}
+	case main.Type == token.RawString:
+		tok := ps.NextToken()
+		node = ast.Input[string]{Pos: tok.Pos, Value: tok.Literal}
 	case main.Type == token.Number:
 		node = ast.Input[float64]{Pos: main.Pos, Value: ps.parseFloat(ps.NextToken())}
 
@@ -1224,7 +1227,7 @@ func (ps *parser) parseNode(precedenceLevel int, asExpr bool) (node ast.Node) {
 	case main.IsSimple("`"):
 		node = ps.parseStringTemplate(ps.NextToken())
 	case main.Type == token.Invalid:
-		if strings.HasPrefix(main.Literal, "\"") || strings.HasPrefix(main.Literal, "`") {
+		if strings.HasPrefix(main.Literal, "\"") || strings.HasPrefix(main.Literal, "r\"") || strings.HasPrefix(main.Literal, "`") {
 			ps.fail(main.Pos, "this string is never closed")
 		}
 		if main.Literal == "/*" {

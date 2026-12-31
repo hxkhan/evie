@@ -261,6 +261,35 @@ START:
 		return
 
 	default:
+		// a raw string, r"...": everything up to the next quote, as written
+		if current == 'r' {
+			if quote, qs := lex.peek(); quote == '"' {
+				lex.cursor += qs
+				startPos := lex.cursor
+				firstNL := -1
+				for next, ns := lex.peek(); next != '"'; next, ns = lex.peek() {
+					if next == iEOS {
+						str := unsafe.String(&lex.src[start], lex.cursor-start)
+						*dst = append(*dst, lex.atSpan(token.Invalid, str, start, startLine, startCol, firstNL))
+						return
+					}
+					if next == '\n' {
+						if firstNL < 0 {
+							firstNL = lex.cursor
+						}
+						lex.cursor += ns
+						lex.newline()
+						continue
+					}
+					lex.cursor += ns
+				}
+				str := unsafe.String(&lex.src[startPos], lex.cursor-startPos)
+				lex.cursor++ // the closing quote
+				*dst = append(*dst, lex.atSpan(token.RawString, str, start, startLine, startCol, firstNL))
+				return
+			}
+		}
+
 		// words
 		if unicode.IsLetter(current) || current == '_' {
 			// calculate word length

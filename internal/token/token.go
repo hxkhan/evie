@@ -17,6 +17,7 @@ const (
 	String
 	Number
 	Invalid
+	RawString // r"...", where a backslash is a backslash; the text is taken as written
 )
 
 // A token: its type, its text without delimiters, and where it is
@@ -45,7 +46,7 @@ func (t Token) Describe() string {
 	switch t.Type {
 	case EOS:
 		return "end of source"
-	case String:
+	case String, RawString:
 		return fmt.Sprintf("string %q", t.Literal)
 	case Number:
 		return "number " + t.Literal
@@ -67,7 +68,7 @@ func (t Type) String() string {
 		return "simple"
 	case Word:
 		return "word"
-	case String:
+	case String, RawString:
 		return "string"
 	case Number:
 		return "number"

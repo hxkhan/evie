@@ -368,6 +368,12 @@
 		"strings": {
 			"patterns": [
 				{
+					"comment": "Raw strings, where nothing is an escape",
+					"name": "string.quoted.other.raw.evie",
+					"begin": "\\br\"",
+					"end": "\""
+				},
+				{
 					"comment": "Double-quoted strings",
 					"name": "string.quoted.double.evie",
 					"begin": "\"",

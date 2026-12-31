@@ -555,11 +555,23 @@ func (ps *parser) list(open token.Token, close, what string, item func()) {
 }
 
 func (ps *parser) parseFloat(tok token.Token) float64 {
-	// numbers are decimal digits with an optional fraction; strconv alone would
-	// also take exponents, hex floats and the like
-	valid := tok.Literal != ""
-	for _, c := range tok.Literal {
+	// numbers are decimal digits with an optional fraction and an optional
+	// exponent; strconv alone would also take hex floats, underscores and the like
+	digits, exponent := tok.Literal, ""
+	if i := strings.IndexAny(digits, "eE"); i >= 0 {
+		digits, exponent = digits[:i], strings.TrimLeft(digits[i+1:], "+-")
+		if exponent == "" || len(exponent) < len(tok.Literal)-i-2 {
+			digits = "" // no digits after the e, or more than one sign
+		}
+	}
+	valid := digits != ""
+	for _, c := range digits {
 		if (c < '0' || c > '9') && c != '.' {
+			valid = false
+		}
+	}
+	for _, c := range exponent {
+		if c < '0' || c > '9' {
 			valid = false
 		}
 	}

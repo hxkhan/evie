@@ -209,7 +209,7 @@ func TestStdJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("json round-trip failed: %v", err)
 	}
-	want := `["{"a":[1,true,null,"hi"],"p":{"x":3,"y":4}}", 3, 4, false]`
+	want := `["{\"a\":[1,true,null,\"hi\"],\"p\":{\"x\":3,\"y\":4}}", 3, 4, false]`
 	if val.String() != want {
 		t.Fatalf("got %s, want %s", val.String(), want)
 	}

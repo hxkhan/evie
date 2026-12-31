@@ -240,6 +240,11 @@ func (vm *Instance) emitIsInstanceOf(node ast.IsInstanceOf) instruction {
 			return BoxBool(false), nil
 		}
 
+		// `x is nil` asks whether x is nil, the one value of its type
+		if rhs.pointer == nil {
+			return BoxBool(lhs.pointer == nil), nil
+		}
+
 		// built-ins
 		if rhs == boxBuiltinType(typeString) {
 			_, isString := lhs.AsString()

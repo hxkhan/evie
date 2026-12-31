@@ -422,7 +422,7 @@
 				{
 					"comment": "Floating-point literals",
 					"name": "constant.numeric.float.evie",
-					"match": "\\b\\d+\\.\\d+\\b"
+					"match": "\\b\\d+(?:\\.\\d+)?[eE][+-]?\\d+\\b|\\b\\d+\\.\\d+\\b"
 				},
 				{
 					"comment": "Integer literals",

@@ -1239,7 +1239,7 @@ func TestCyclicValuesAndMainArgs(t *testing.T) {
 		return [string(a), string(o), string(n), string(dag), a == a, o == o, n == n]
 	}`
 	val := run(t, cyclicCode)
-	want := `["[1, 2, [...]]", "{k: "v", self: {...}}", "Node{val: 10, next: Node{...}}", "[[7], [7]]", true, true, true]`
+	want := `["[1, 2, [...]]", "{k: \"v\", self: {...}}", "Node{val: 10, next: Node{...}}", "[[7], [7]]", true, true, true]`
 	if val.String() != want {
 		t.Fatalf("cyclic formatting:\ngot  %s\nwant %s", val.String(), want)
 	}
@@ -1801,5 +1801,34 @@ func TestLineBreakEndsAdditionAndSubtraction(t *testing.T) {
 	}`)
 	if want := "[11, 7, 20]"; val.String() != want {
 		t.Fatalf("got %s, want %s", val, want)
+	}
+}
+
+// the small things a script should be able to rely on: nil is nil, numbers
+// may carry an exponent, a value inside a collection is shown the way it is
+// written, and json.decode says what is wrong without naming Go's packages
+func TestSmallLanguageFixes(t *testing.T) {
+	val := run(t, `package main imports("json")
+	fn main() {
+		bad := catch(json.decode("{bad")).message
+		short := catch(json.decode("[1, 2")).message
+		return [
+			nil is nil, 1 is nil, nil is number,
+			1e3, 2.5e-2, 1E+2,
+			string([error("boom"), "boom"]),
+			string(["a\"b", "two\nlines"]),
+			string({e: error("x")}),
+			string(error("boom")),
+			bad, short,
+		]
+	}`)
+	want := `[true, false, false, 1000, 0.025, 100, ` +
+		`"[error(\"boom\"), \"boom\"]", ` +
+		`"[\"a\\\"b\", \"two\\nlines\"]", ` +
+		`"{e: error(\"x\")}", "boom", ` +
+		`"json.decode: invalid character 'b' at start of value after offset 1", ` +
+		`"json.decode: the text ends early after offset 5"]`
+	if val.String() != want {
+		t.Fatalf("got  %s\nwant %s", val, want)
 	}
 }

@@ -2,7 +2,7 @@ Evie is dynamically typed with a lightweight set of built-in types:
 
 | Type | Description | Example |
 | :--- | :--- | :--- |
-| `number` | 64-bit IEEE-754 floating point | `42`, `3.14`, `-0.5` |
+| `number` | 64-bit IEEE-754 floating point | `42`, `3.14`, `-0.5`, `1e6`, `2.5e-3` |
 | `bool` | Boolean | `true`, `false` |
 | `string` | UTF-8 string | `"hello"`, `` `hi {name}` `` |
 | `buffer` | Raw mutable byte slice | `buffer("hi")`, `fs.readFile("data.bin")` |

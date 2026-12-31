@@ -290,7 +290,21 @@ START:
 
 				break
 			}
-			// take letters and digits glued to the number too, so `1e5` or `0x10` is one
+			// an exponent: e or E, an optional sign, and digits, as in 1e3 or 2.5e-4
+			if e, es := lex.peek(); e == 'e' || e == 'E' {
+				at := lex.cursor + es
+				sign, ss := lex.get(at)
+				if sign == '+' || sign == '-' {
+					at += ss
+				}
+				if digit, _ := lex.get(at); unicode.IsDigit(digit) {
+					lex.cursor = at
+					for next, ns := lex.peek(); unicode.IsDigit(next); next, ns = lex.peek() {
+						lex.cursor += ns
+					}
+				}
+			}
+			// take letters and digits glued to the number too, so `1x5` or `0x10` is one
 			// malformed number for the parser to reject instead of a number and a name
 			for next, ns := lex.peek(); isValidNamePart(next); next, ns = lex.peek() {
 				lex.cursor += ns

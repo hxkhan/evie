@@ -436,12 +436,18 @@ func (x Value) String() string {
 func (x Value) writeTo(builder *strings.Builder, seen map[unsafe.Pointer]bool, quoteStrings bool) {
 	if !isKnown(x.pointer) {
 		switch x.scalar {
+		case kindError:
+			// inside a collection an error is told apart from its message as text
+			if quoteStrings {
+				builder.WriteString("error(")
+				writeQuoted(builder, (*Error)(x.pointer).Error())
+				builder.WriteByte(')')
+				return
+			}
 		case kindString:
 			s := *(*string)(x.pointer)
 			if quoteStrings {
-				builder.WriteByte('"')
-				builder.WriteString(s)
-				builder.WriteByte('"')
+				writeQuoted(builder, s)
 			} else {
 				builder.WriteString(s)
 			}
@@ -482,6 +488,28 @@ func (x Value) writeTo(builder *strings.Builder, seen map[unsafe.Pointer]bool, q
 		}
 	}
 	builder.WriteString(x.String())
+}
+
+// writeQuoted writes s the way a string literal spells it, so that a quote or
+// a line break inside it cannot be taken for the end of the string
+func writeQuoted(builder *strings.Builder, s string) {
+	builder.WriteByte('"')
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; c {
+		case '"', '\\':
+			builder.WriteByte('\\')
+			builder.WriteByte(c)
+		case '\n':
+			builder.WriteString(`\n`)
+		case '\t':
+			builder.WriteString(`\t`)
+		case '\r':
+			builder.WriteString(`\r`)
+		default:
+			builder.WriteByte(c)
+		}
+	}
+	builder.WriteByte('"')
 }
 
 // TypeOf returns the name of the value's type, such as "number" or "array"

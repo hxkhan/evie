@@ -2,6 +2,7 @@ package json
 
 import (
 	json "encoding/json/v2"
+	"strings"
 
 	"github.com/hxkhan/evie/vm"
 )
@@ -16,7 +17,12 @@ func Construct() *vm.Package {
 		}
 		var val vm.Value
 		if err := json.Unmarshal([]byte(str), &val); err != nil {
-			e := vm.Errorf(vm.KindSyntax, "json.decode: %v", err)
+			// the decoder names its own packages; a script has no use for them
+			msg := strings.TrimPrefix(strings.TrimPrefix(err.Error(), "json: "), "jsontext: ")
+			if msg == "unexpected EOF" || strings.HasPrefix(msg, "unexpected EOF ") {
+				msg = "the text ends early" + strings.TrimPrefix(msg, "unexpected EOF")
+			}
+			e := vm.Errorf(vm.KindSyntax, "json.decode: %s", msg)
 			e.Cause = err
 			return vm.Value{}, e
 		}

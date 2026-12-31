@@ -131,6 +131,8 @@ export default {
             ['error("oops") is error', ""],
             ['buffer("hi") is buffer', ""],
             ["(go math.sqrt(2)) is task", "`go` gives a task, whatever the call returns."],
+            ["nil is nil", "`nil` is its own type, with one value."],
+            ["value is nil", ""],
           ],
         },
         {

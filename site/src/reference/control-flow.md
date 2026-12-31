@@ -135,6 +135,8 @@ io.println(total, shout)   // 6 ADA GRACE LINUS
 
 A line that starts with `(`, `[`, `+` or `-` is a new statement and never carries on the line above.
 
+Two statements may share a line only with a `;` between them, as in `a := 1; b := 2`.
+
 Every statement has to do something: declare, assign, call, or steer the program. One that is only a value is a syntax error, because it is nearly always a slip, such as `==` where `=` was meant or a call without its `()`:
 
 ```evie error

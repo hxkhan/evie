@@ -342,7 +342,7 @@ func ParseSource(src *diag.Source) (node ast.Node, err error) {
 			if ps.PeekToken().IsEOS() {
 				return *pack, nil
 			}
-			ps.statement(false, func() { pack.Code = append(pack.Code, ps.effect(ps.parse(0, false))) })
+			ps.statement(false, func() { pack.Code = append(pack.Code, ps.effect(ps.parse(0, false))); ps.ended() })
 		}
 	}
 
@@ -355,6 +355,7 @@ func ParseSource(src *diag.Source) (node ast.Node, err error) {
 		}
 		ps.statement(false, func() {
 			node := ps.parse(0, false)
+			ps.ended()
 			// the last statement of a snippet may be a value: it is what the snippet gives
 			if ps.more() {
 				ps.effect(node)
@@ -362,6 +363,17 @@ func ParseSource(src *diag.Source) (node ast.Node, err error) {
 			cb.Code = append(cb.Code, node)
 		})
 	}
+}
+
+// ended fails when another statement follows on the same line with no ';'
+func (ps *parser) ended() {
+	next := ps.PeekToken()
+	if next.NewlineBefore || next.IsEOS() || next.IsSimple(";") || next.IsSimple("}") || next.IsWord("case") || next.IsWord("default") {
+		return
+	}
+	e := ps.report(next.Pos, fmt.Sprintf("expected a new line or ';' before '%s'", next.Literal))
+	e.Hint = "a statement ends with its line; put the next one on a line of its own"
+	panic(e)
 }
 
 // more reports whether anything but ';' is left of the source
@@ -861,7 +873,7 @@ func (ps *parser) parseSwitch(main token.Token) ast.Node {
 			if next.IsEOS() {
 				ps.expected("'}'", open, "this '{' opens the switch")
 			}
-			ps.statement(true, func() { block.Code = append(block.Code, ps.effect(ps.parseNode(0, false))) })
+			ps.statement(true, func() { block.Code = append(block.Code, ps.effect(ps.parseNode(0, false))); ps.ended() })
 			ps.consume(";")
 		}
 		return block
@@ -913,7 +925,7 @@ func (ps *parser) parseBlock(open token.Token) ast.Node {
 		if ps.PeekToken().IsEOS() {
 			ps.expected("'}'", open, "this '{' is never closed")
 		}
-		ps.statement(true, func() { block.Code = append(block.Code, ps.effect(ps.parseNode(0, false))) })
+		ps.statement(true, func() { block.Code = append(block.Code, ps.effect(ps.parseNode(0, false))); ps.ended() })
 	}
 	return block
 }
